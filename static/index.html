@@ -79,6 +79,7 @@
 					<a class="nav-link" href="/favourites" data-nav="favourites"><i class="bi bi-star" aria-hidden="true"></i><span data-i18n="nav.favourites"></span></a>
 					<a class="nav-link" href="/lists" data-nav="lists"><i class="bi bi-list-ul" aria-hidden="true"></i><span data-i18n="nav.lists"></span></a>
 					<a class="nav-link" href="/filters" data-nav="filters"><i class="bi bi-funnel" aria-hidden="true"></i><span data-i18n="nav.filters"></span></a>
+					<a class="nav-link" href="/import-export" data-nav="archive"><i class="bi bi-arrow-down-up" aria-hidden="true"></i><span data-i18n="nav.archive"></span></a>
 					<!-- Account: its second line names who is signed in (App.labelAccount). -->
 					<a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
 					<a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
@@ -343,6 +344,50 @@
 				<section class="view social-view" data-view="post" hidden><div class="social-holder vstack gap-3"></div></section>
 				<section class="view social-view" data-view="tag" hidden><div class="social-holder vstack gap-3"></div></section>
 				<section class="view social-view" data-view="list" hidden><div class="social-holder vstack gap-3"></div></section>
+
+				<!-- Taking your posts away and bringing old ones in: js/archive.js. -->
+				<section class="view" data-view="archive" data-path="/import-export" hidden>
+					<section class="card">
+						<div class="card-body">
+							<h3 class="card-title" data-i18n="archive.export_heading"></h3>
+							<p class="card-text" data-i18n="archive.export_about"></p>
+							<a class="btn btn-primary" href="/api/social/export" download data-i18n="archive.export_button"></a>
+						</div>
+					</section>
+
+					<section class="card" data-write>
+						<div class="card-body vstack gap-3">
+							<div>
+								<h3 class="card-title" data-i18n="archive.import_heading"></h3>
+								<p class="card-text" data-i18n="archive.import_about"></p>
+							</div>
+							<div>
+								<label for="archive-file" class="form-label" data-i18n="archive.file_label"></label>
+								<input id="archive-file" class="form-control" type="file" accept=".zip,.gz,.tgz,application/zip,application/gzip" />
+								<p class="form-text mb-0" data-i18n="archive.file_hint"></p>
+							</div>
+							<div id="archive-progress-box" hidden>
+								<div id="archive-progress-text" class="small text-body-secondary mb-1" role="status"></div>
+								<div class="d-flex align-items-center gap-2">
+									<progress id="archive-progress" class="flex-grow-1" max="1" aria-labelledby="archive-progress-text"></progress>
+									<button id="archive-stop" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
+								</div>
+							</div>
+							<div id="archive-found" hidden>
+								<p id="archive-from" class="small text-body-secondary text-break mb-1"></p>
+								<ul id="archive-lines"></ul>
+								<button id="archive-start" type="button" class="btn btn-primary" data-i18n="archive.start_button"></button>
+							</div>
+							<div id="archive-result" role="status" hidden>
+								<p id="archive-result-text" class="mb-2"></p>
+								<details id="archive-left" hidden>
+									<summary id="archive-left-heading"></summary>
+									<ul id="archive-left-list" class="small text-break mt-2"></ul>
+								</details>
+							</div>
+						</div>
+					</section>
+				</section>
 
 				<section class="view" data-view="moderation" data-path="/admin/moderation" hidden>
 					<p class="text-body-secondary" data-i18n="moderation.description"></p>
@@ -1640,6 +1685,7 @@
 	<script src="/js/posts.js"></script>
 	<script src="/js/composer.js"></script>
 	<script src="/js/people.js"></script>
+	<script src="/js/archive.js"></script>
 	<script src="/js/social.js"></script>
 	<script src="/js/moderation.js"></script>
 	<script src="/js/authorize.js"></script>

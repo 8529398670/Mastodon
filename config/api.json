@@ -18811,6 +18811,289 @@
         ]
       }
     },
+    "/api/social/export": {
+      "get": {
+        "description": "Everything the caller posted, private and direct posts included, with the pictures and videos, in the layout of Mastodon's own archive.",
+        "operationId": "get_api_social_export",
+        "responses": {
+          "200": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A tar.gz of actor.json, outbox.json and media_attachments/"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Download your posts and pictures",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/social/import": {
+      "post": {
+        "description": "They become the caller's own posts, with the dates they had. Nobody is told of them.",
+        "operationId": "post_api_social_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "posts": {
+                    "description": "Older ones first: an answer finds the post it answers only once that one is here.",
+                    "items": {
+                      "properties": {
+                        "content": {
+                          "description": "As HTML.",
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "edited_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "description": "Its id on the server it comes from.",
+                          "type": "string"
+                        },
+                        "in_reply_to_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "media_ids": {
+                          "description": "Files uploaded with POST /api/v2/media, in order.",
+                          "items": {
+                            "type": "string"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
+                        "sensitive": {
+                          "type": "boolean"
+                        },
+                        "spoiler_text": {
+                          "description": "The content warning.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "visibility": {
+                          "description": "public, unlisted, private or direct.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "content",
+                        "created_at",
+                        "id",
+                        "media_ids",
+                        "sensitive",
+                        "visibility"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "posts"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "added": {
+                      "type": "integer"
+                    },
+                    "left_out": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "unchanged": {
+                      "description": "Already here.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "added",
+                    "left_out",
+                    "unchanged"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Bring in posts from another server",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/api/social/import/new": {
+      "post": {
+        "operationId": "post_api_social_import_new",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ids": {
+                    "description": "The ids posts have on the server they come from.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ids": {
+                      "description": "The ones that are not here yet and were never brought in.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ids"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Which posts of an archive are not here yet",
+        "tags": [
+          "Social"
+        ]
+      }
+    },
     "/api/social/profile": {
       "get": {
         "operationId": "get_api_social_profile",

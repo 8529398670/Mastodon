@@ -50,6 +50,8 @@ pub struct Attachment {
 	pub description: Option<String>,
 	/// The file, in base64. This is the one part Mastodon does not have.
 	pub data: String,
+	/// Or the id of one that was uploaded before, and that no post shows.
+	pub media_id: Option<String>,
 }
 
 /// What became of one post.
@@ -104,6 +106,24 @@ fn known( tx: &Tx , account: u64 , id: &str ) -> Result<Option<Known>> {
 	tx.get( IMPORTED , key( account , id ) )
 }
 
+/// One's own post by the id it has here, which is how an archive made here
+/// names it.
+fn own_post( tx: &Tx , account: u64 , id: &str ) -> Result<Option<Status>> {
+	let Ok( id ) = id.parse() else { return Ok( None ) };
+	Ok( statuses::get( tx , id )?.filter( |status| status.account_id == account ) )
+}
+
+/// The ids of these that are not here and were never brought in.
+pub fn missing( tx: &Tx , account: u64 , ids: Vec<String> ) -> Result<Vec<String>> {
+	let mut missing = Vec::new();
+	for id in ids {
+		if known( tx , account , &id )?.is_none() && own_post( tx , account , &id )?.is_none() {
+			missing.push( id );
+		}
+	}
+	Ok( missing )
+}
+
 /// Forgets what an account brought in, when the account goes.
 pub fn forget( tx: &Tx , account: u64 ) -> Result<()> {
 	for key in tx.keys_from( IMPORTED , &account.to_be_bytes() )? {
@@ -124,7 +144,7 @@ fn read( post: &Post ) -> std::result::Result<Ready<'_> , &'static str> {
 	if text.is_empty() && post.media_attachments.is_empty() {
 		return Err( "there is nothing in it" );
 	}
-	if post.media_attachments.iter().any( |file| file.data.is_empty() ) {
+	if post.media_attachments.iter().any( |file| file.data.is_empty() && file.media_id.is_none() ) {
 		return Err( "one of its files is missing" );
 	}
 	let digest = sha256_hex(
@@ -165,6 +185,18 @@ fn id_for( tx: &Tx , post: &Post , created_at: Time ) -> Result<u64> {
 /// Decodes and keeps the files of a post, shown by nothing yet. One left over
 /// because the rest failed goes by itself a day later.
 fn keep_files( store: &Store , dirs: &Dirs , owner: u64 , post: &Post , limits: Limits ) -> Result<Vec<u64>> {
+	let uploaded: Vec<u64> = post
+		.media_attachments
+		.iter()
+		.filter_map( |file| file.media_id.as_deref() )
+		.map( |id| id.parse().unwrap_or( 0 ) )
+		.collect();
+	if !uploaded.is_empty() {
+		if uploaded.len() < post.media_attachments.len() {
+			return Err( conflict( "its files are sent in two ways" ).into() );
+		}
+		return Ok( uploaded );
+	}
 	let mut prepared: Vec<( Prepared , String )> = Vec::new();
 	for file in &post.media_attachments {
 		let bytes = from_base64( &file.data ).ok_or_else( || conflict( "one of its files is not base64" ) )?;
@@ -204,7 +236,9 @@ pub fn run( store: &Store , dirs: &Dirs , limits: Limits , user_id: u64 , posts:
 		};
 		// Decoding is slow, so it is done only for what is new, and before the
 		// change begins.
-		let is_new = store.read( |tx| known( tx , owner , &post.id ) )?.is_none();
+		let is_new = store.read( |tx| {
+			Ok( known( tx , owner , &post.id )?.is_none() && own_post( tx , owner , &post.id )?.is_none() )
+		} )?;
 		let files = if is_new { keep_files( store , dirs , owner , post , limits ) } else { Ok( Vec::new() ) };
 		match files {
 			Ok( files ) => {
@@ -223,6 +257,13 @@ pub fn run( store: &Store , dirs: &Dirs , limits: Limits , user_id: u64 , posts:
 	store.write( |tx| {
 		let cx = Cx { tx , env: &env , fx: &fx };
 		for ( at , read , files ) in &ready {
+			// Checked here, so two posts sent together cannot share a file.
+			if let Err( err ) = media::check_attachable( tx , owner , files , None ) {
+				let Some( refusal ) = as_refusal( &err ) else { return Err( err ) };
+				outcomes[ *at ].result = Done::Skipped;
+				outcomes[ *at ].reason.clone_from( &refusal.message );
+				continue;
+			}
 			outcomes[ *at ].result = keep( &cx , user_id , read , files )?;
 		}
 		Ok( () )
@@ -258,10 +299,13 @@ fn keep( cx: &Cx , user_id: u64 , read: &Ready , files: &[ u64 ] ) -> Result<Don
 		statuses::replace( cx , &author , &before , &after )?;
 		return Ok( Done::Changed );
 	}
+	if own_post( cx.tx , author.id , &post.id )?.is_some() {
+		return Ok( Done::Unchanged );
+	}
 	let parent = match post.in_reply_to_id.as_deref() {
 		Some( id ) => match known( cx.tx , author.id , id )? {
 			Some( parent ) => statuses::get( cx.tx , parent.status )?,
-			None => None,
+			None => own_post( cx.tx , author.id , id )?,
 		},
 		None => None,
 	};
@@ -433,6 +477,7 @@ mod tests {
 			media_attachments: vec![ Attachment {
 				description: Some( "black".into() ),
 				data: crate::encryption::base64( png.get_ref() ),
+				..Attachment::default()
 			} ],
 			..post( "1" , "2020-01-01T00:00:00Z" , "" )
 		};
@@ -441,5 +486,47 @@ mod tests {
 		let picture = town.read( |cx| media::own( cx.tx , ann.id , own.media[ 0 ] ) );
 		assert_eq!( ( picture.width , picture.height , picture.description.as_str() ) , ( 3 , 2 , "black" ) );
 		assert_eq!( picture.shown_by , own.id );
+	}
+
+	#[test]
+	fn a_post_made_here_is_not_added_again_and_answers_find_it() {
+		let town = Town::new();
+		let ann = town.person( "ann" );
+		let own = town.post( &ann , "made here" , Visibility::Public );
+		let id = own.id.to_string();
+		let again = post( &id , "2020-01-01T00:00:00Z" , "<p>made here</p>" );
+		let answer = Post { in_reply_to_id: Some( id.clone() ) , ..post( "77" , "2020-01-02T00:00:00Z" , "<p>so</p>" ) };
+		assert_eq!( results( &bring( &town , &ann , &[ again , answer ] ) ) , [ Done::Unchanged , Done::Added ] );
+		assert!( shown( &town , Viewer::Account( ann.id ) , &ann ).iter().any( |status| status.in_reply_to == Some( own.id ) ) );
+		let asked = vec![ id , "77".into() , "78".into() ];
+		assert_eq!( town.read( |cx| missing( cx.tx , ann.id , asked.clone() ) ) , [ "78" ] );
+		// Someone else's post by that id says nothing about theirs.
+		let bob = town.person( "bob" );
+		assert_eq!( town.read( |cx| missing( cx.tx , bob.id , asked.clone() ) ).len() , 3 );
+	}
+
+	#[test]
+	fn only_ones_own_free_upload_goes_on_a_post() {
+		let folder = tempfile::tempdir().unwrap();
+		let dirs = Dirs::social( folder.path() );
+		let town = Town::new();
+		let ( ann , bob ) = ( town.person( "ann" ) , town.person( "bob" ) );
+		let upload = |owner: u64| {
+			let mut picture = std::io::Cursor::new( Vec::new() );
+			image::DynamicImage::new_rgb8( 9 , 9 ).write_to( &mut picture , image::ImageFormat::Png ).unwrap();
+			let prepared = media::prepare( picture.get_ref() , 1 << 20 , 1 << 20 ).unwrap();
+			let make = |_: &Tx , media: &mut media::Media| {
+				media.account_id = owner;
+				Ok( () )
+			};
+			media::keep( &town.store , &dirs , prepared , None , make ).unwrap().id
+		};
+		let with = |id: &str , file: u64| Post {
+			media_attachments: vec![ Attachment { media_id: Some( file.to_string() ) , ..Attachment::default() } ],
+			..post( id , "2020-01-01T00:00:00Z" , "" )
+		};
+		let ( hers , his ) = ( upload( ann.id ) , upload( bob.id ) );
+		let posts = [ with( "1" , hers ) , with( "2" , hers ) , with( "3" , his ) ];
+		assert_eq!( results( &bring( &town , &ann , &posts ) ) , [ Done::Added , Done::Skipped , Done::Skipped ] );
 	}
 }

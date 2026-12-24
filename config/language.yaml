@@ -50,6 +50,7 @@ nav:
   favourites: "Favourites"
   lists: "Lists"
   filters: "Filters"
+  archive: "Import and export"
   moderation: "Moderation"
   federation: "Federation"
   account: "Account"
@@ -68,6 +69,33 @@ nav:
   # The owner's control session: every instance.
   owner_heading: "Owner"
   instances: "Instances"
+
+# Taking your posts away as a file, and bringing in the ones from another
+# Mastodon server (static/js/archive.js).
+archive:
+  export_heading: "Export"
+  export_about: "Download everything you posted here, with its pictures and videos, as one file. Private posts and direct messages you wrote are in it, so keep it somewhere safe."
+  export_button: "Download your posts"
+  import_heading: "Import"
+  import_about: "Bring in your posts from another Mastodon server, with their dates and pictures. Nobody is notified. On the old server, ask for your archive under Preferences, Import and export, Data export."
+  file_label: "Your archive"
+  file_hint: "A .zip or .tar.gz file from Mastodon, or one downloaded from this page."
+  start_button: "Import them"
+  reading: "Reading the archive…"
+  checking: "Checking what is already here…"
+  uploading: "Uploading pictures and videos: {done} of {total}"
+  sending: "Adding posts: {done} of {total}"
+  found_new: "New posts: {posts}, with {files} pictures and videos."
+  found_here: "Already brought in or posted here: {count}."
+  found_boosts: "Boosts, which are left out: {count}."
+  found_polls: "Polls, which are left out: {count}."
+  result: "Done. Posts added: {count}."
+  result_stopped: "Stopped. Posts added: {count}. Choose the file again to add the rest."
+  left_out: "Left out: {count}"
+  not_archive: "This is not a .zip or .tar.gz file."
+  broken: "This file could not be read. It may be damaged or incomplete."
+  no_posts: "There are no posts in this file. A Mastodon archive has a file called outbox.json in it."
+  file_missing: "one of its pictures is not in the archive"
 
 # Short confirmations shown as a toast at the bottom of the screen.
 ui:

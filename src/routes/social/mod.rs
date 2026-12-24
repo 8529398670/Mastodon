@@ -3,6 +3,7 @@
 
 mod accounts;
 mod apps;
+mod archive;
 mod filters;
 mod instance;
 mod lists;

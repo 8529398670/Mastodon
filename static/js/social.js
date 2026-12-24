@@ -43,7 +43,10 @@ const Social = {
 		Fresh.holdWhile( () => Dom.all( ".composer" ).some( ( form ) => form.isDirty && form.isDirty() ) );
 		await this.countUnread();
 		this.listen();
-		if ( me.auth === "session" && !me.viewing ) await this.connectedApps();
+		if ( me.auth === "session" && !me.viewing ) {
+			ArchivePage.init();
+			await this.connectedApps();
+		}
 		await Moderation.init( me );
 	},
 

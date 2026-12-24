@@ -5131,6 +5131,9 @@ Close a report
 | POST | [`/api/social/apps/{id}/disconnect`](#post-apisocialappsiddisconnect) | Sign an app out | browser session only, anyone signed in |
 | GET | [`/api/social/authorize`](#get-apisocialauthorize) | What an app asks for | browser session only, anyone signed in |
 | POST | [`/api/social/authorize`](#post-apisocialauthorize) | Let an app in, or refuse it | browser session only, anyone signed in |
+| GET | [`/api/social/export`](#get-apisocialexport) | Download your posts and pictures | browser session only, anyone signed in |
+| POST | [`/api/social/import`](#post-apisocialimport) | Bring in posts from another server | browser session only, anyone signed in |
+| POST | [`/api/social/import/new`](#post-apisocialimportnew) | Which posts of an archive are not here yet | browser session only, anyone signed in |
 | GET | [`/api/social/profile`](#get-apisocialprofile) | Your name on this server | browser session only, anyone signed in |
 | POST | [`/api/social/profile`](#post-apisocialprofile) | Choose your name on this server | browser session only, anyone signed in |
 
@@ -5242,6 +5245,81 @@ Let an app in, or refuse it
 |---|---|---|---|---|
 | `code` | string | yes |  | The code to type into the app, or empty. |
 | `redirect` | string | yes |  | Where to send the browser, or empty if the code is to be shown. |
+
+### GET /api/social/export
+
+Download your posts and pictures
+
+Everything the caller posted, private and direct posts included, with the pictures and videos, in the layout of Mastodon's own archive.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: A tar.gz of actor.json, outbox.json and media_attachments/
+
+Text, as `application/gzip`.
+
+### POST /api/social/import
+
+Bring in posts from another server
+
+They become the caller's own posts, with the dates they had. Nobody is told of them.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `posts` | array of object | yes |  | Older ones first: an answer finds the post it answers only once that one is here. |
+| `posts[].content` | string | yes |  | As HTML. |
+| `posts[].created_at` | string | yes |  |  |
+| `posts[].edited_at` | string or null | no |  |  |
+| `posts[].id` | string | yes |  | Its id on the server it comes from. |
+| `posts[].in_reply_to_id` | string or null | no |  |  |
+| `posts[].language` | string or null | no |  |  |
+| `posts[].media_ids` | array of string | yes |  | Files uploaded with POST /api/v2/media, in order. |
+| `posts[].sensitive` | boolean | yes |  |  |
+| `posts[].spoiler_text` | string or null | no |  | The content warning. |
+| `posts[].visibility` | string | yes |  | public, unlisted, private or direct. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `added` | integer | yes |  |  |
+| `left_out` | array of object | yes |  |  |
+| `left_out[].id` | string | yes |  |  |
+| `left_out[].reason` | string | yes |  |  |
+| `unchanged` | integer | yes |  | Already here. |
+
+### POST /api/social/import/new
+
+Which posts of an archive are not here yet
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `ids` | array of string | yes |  | The ids posts have on the server they come from. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ids` | array of string | yes |  | The ones that are not here yet and were never brought in. |
 
 ### GET /api/social/profile
 

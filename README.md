@@ -68,7 +68,21 @@ Web pages work at every address, whichever instance someone is signed in to.
 Each instance has its own choice on the Federation screen, and its address is
 its name there. Once it has federated, that address cannot be changed.
 
-## Bringing in posts from another Mastodon account
+## Import and export
+
+The Import and export screen is for everyone, for their own account:
+
+- **Export** is a `.tar.gz` in the layout of Mastodon's own archive:
+  `actor.json`, `outbox.json` and `media_attachments/`. It holds every post of
+  the account, private and direct ones included, and what those posts show.
+- **Import** takes such a file, or the `.zip` a Mastodon server gives under
+  Preferences, Import and export, Data export. The browser unpacks it and sends
+  it in pieces, so no request limit (Cloudflare's is 100 MB) applies to the
+  archive. A post that is already here, or was brought in before, is skipped,
+  so the same file can be used again. Boosts and polls are left out, and
+  pictures and videos count towards `files.quota_bytes_per_user`.
+
+## Syncing posts from another Mastodon account
 
 `scripts/import_mastodon.py` copies an account archived with `mastodon-archive`
 or `mastodon-backup` into an account here, with its dates, pictures and who may
