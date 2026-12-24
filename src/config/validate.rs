@@ -138,6 +138,14 @@ pub fn problems( config: &Config ) -> Vec<String> {
 	if !( 1..=209_715_200 ).contains( &social.max_video_bytes ) {
 		bad( "social.max_video_bytes" , "must be 1 to 209715200" );
 	}
+	for ( path , value ) in [
+		( "social.public_search_max" , social.public_search_max ),
+		( "social.public_search_total_max" , social.public_search_total_max ),
+	] {
+		if value <= 0 {
+			bad( path , "must be positive" );
+		}
+	}
 	let federation = &config.federation;
 	if !matches!( federation.mode.as_str() , "off" | "allowlist" | "open" ) {
 		bad( "federation.mode" , "must be off, allowlist or open" );

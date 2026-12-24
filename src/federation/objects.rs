@@ -98,7 +98,7 @@ pub fn actor( cx: &Cx , account: &Account , pem: &str ) -> Result<Value> {
 		"featured": format!( "{uri}/collections/featured" ),
 		"manuallyApprovesFollowers": account.locked,
 		"discoverable": account.discoverable,
-		"indexable": false,
+		"indexable": !account.hidden_from_search,
 		"published": account.created_at.map( iso ),
 		"attachment": fields,
 		"endpoints": { "sharedInbox": format!( "{}/inbox" , cx.env.origin ) },

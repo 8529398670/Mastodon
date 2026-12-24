@@ -132,7 +132,7 @@ impl<'a> Render<'a> {
 			"bot": account.bot,
 			"group": false,
 			"discoverable": account.discoverable,
-			"indexable": false,
+			"indexable": !account.hidden_from_search,
 			"noindex": !account.discoverable,
 			"created_at": account.created_at.map( |at| format!( "{}T00:00:00.000Z" , at.date() ) ),
 			"note": if is_shown { html( &account.note ) } else { String::new() },
@@ -173,7 +173,7 @@ impl<'a> Render<'a> {
 			"follow_requests_count": graph::requester_ids( self.cx.tx , account.id )?.len(),
 			"discoverable": account.discoverable,
 			"hide_collections": false,
-			"indexable": false,
+			"indexable": !account.hidden_from_search,
 		} );
 		let ( role , name ) = if is_moderator { ( "3" , "Admin" ) } else { ( "-99" , "" ) };
 		out[ "role" ] = json!( {

@@ -344,6 +344,15 @@ social:
   # sign-in too. [live]
   public_pages: false
 
+  # Lets someone who is not signed in search the words of public posts, while
+  # public_pages is on. false leaves them people and hashtags. [live]
+  public_search: true
+
+  # How many searches they may make a minute: from one address, and all of
+  # them together in one instance. Whoever is signed in is not counted. [live]
+  public_search_max: 20
+  public_search_total_max: 120
+
   # The longest post, in characters. A link counts as 23. [live]
   max_characters: 500
 

@@ -308,6 +308,9 @@ settings! {
 	social: Social {
 		home_instance: String,
 		public_pages: bool,
+		public_search: bool,
+		public_search_max: i64,
+		public_search_total_max: i64,
 		max_characters: i64,
 		max_image_bytes: i64,
 		max_video_bytes: i64,

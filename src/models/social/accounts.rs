@@ -48,6 +48,9 @@ pub struct Account {
 	pub locked: bool,
 	pub bot: bool,
 	pub discoverable: bool,
+	/// Others do not find their posts by searching. Kept this way round so an
+	/// account from before it was asked can be found.
+	pub hidden_from_search: bool,
 	pub created_at: Option<Time>,
 	pub last_status_at: Option<Time>,
 	pub followers: u64,
@@ -252,6 +255,8 @@ pub struct Changes {
 	pub locked: Option<bool>,
 	pub bot: Option<bool>,
 	pub discoverable: Option<bool>,
+	/// Whether others may find their public posts by searching.
+	pub indexable: Option<bool>,
 	pub default_visibility: Option<super::Visibility>,
 	pub default_sensitive: Option<bool>,
 	pub default_language: Option<String>,
@@ -312,6 +317,7 @@ pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
 		account.locked = changes.locked.unwrap_or( account.locked );
 		account.bot = changes.bot.unwrap_or( account.bot );
 		account.discoverable = changes.discoverable.unwrap_or( account.discoverable );
+		account.hidden_from_search = changes.indexable.map_or( account.hidden_from_search , |on| !on );
 		account.default_visibility = changes.default_visibility.unwrap_or( account.default_visibility );
 		account.default_sensitive = changes.default_sensitive.unwrap_or( account.default_sensitive );
 		Ok( () )

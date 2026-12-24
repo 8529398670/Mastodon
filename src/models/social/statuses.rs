@@ -7,7 +7,7 @@ use super::notifications::{ self , Kind };
 use super::polls::{ self , Poll , PollDraft };
 use super::text::{ self , Token };
 use super::visibility::{ Viewer , can_see };
-use super::{ Cx , What , graph , media , new_id , no_record , timelines , unprocessable };
+use super::{ Cx , What , graph , media , new_id , no_record , search , timelines , unprocessable };
 use crate::db::{
 	ACCOUNT_STATUSES , MARKED , MARKED_BY , MARKS , POLL_VOTES , REPLIES , SCHEDULED , SOCIAL_URIS,
 	STATUSES , TAG_STATUSES , TAGS , Tx , pair,
@@ -282,6 +282,7 @@ pub fn publish_old( cx: &Cx , author: &Account , status: &Status ) -> Result<()>
 
 fn place( cx: &Cx , author: &Account , status: &Status , is_news: bool ) -> Result<()> {
 	cx.tx.put( STATUSES , status.id , status )?;
+	search::changed( cx.tx , status.id );
 	cx.tx.put( ACCOUNT_STATUSES , pair( author.id , status.id ) , &status.reblog_of )?;
 	if !status.uri.is_empty() {
 		cx.tx.put( SOCIAL_URIS , &status.uri , &status.id )?;
@@ -421,6 +422,7 @@ pub fn remember_version( status: &mut Status ) {
 /// Saves a changed post, from here or elsewhere, in place of what it was.
 pub fn replace( cx: &Cx , author: &Account , before: &Status , after: &Status ) -> Result<()> {
 	cx.tx.put( STATUSES , after.id , after )?;
+	search::changed( cx.tx , after.id );
 	if after.visibility == Visibility::Public {
 		for tag in &before.tags {
 			let tag = tag_id( cx.tx , tag )?;
@@ -523,6 +525,7 @@ pub fn remove( cx: &Cx , status: &Status ) -> Result<()> {
 	}
 	cx.tx.delete( ACCOUNT_STATUSES , pair( status.account_id , status.id ) )?;
 	cx.tx.delete( STATUSES , status.id )?;
+	search::changed( cx.tx , status.id );
 	if status.visibility != Visibility::Direct && author.is_some() {
 		accounts::update( cx.tx , status.account_id , |author| {
 			author.statuses = author.statuses.saturating_sub( 1 );

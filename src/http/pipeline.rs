@@ -88,6 +88,8 @@ fn rate_limit( app: &App , request: &Request ) -> Result<() , Refusal> {
 		Budget::Federation => server.rate_limit_federation_max,
 		Budget::SignIn => server.rate_limit_signin_max,
 		Budget::Upload => server.rate_limit_upload_max,
+		// No path has this budget: the search route counts it.
+		Budget::Search => return Ok( () ),
 	};
 	let window = Duration::from_secs( server.rate_limit_window_seconds.max( 0 ) as u64 );
 	let key = budget_key( request.ip );
@@ -103,7 +105,7 @@ fn rate_limit( app: &App , request: &Request ) -> Result<() , Refusal> {
 	} )
 }
 
-fn too_many( retry_after: u64 ) -> Refusal {
+pub fn too_many( retry_after: u64 ) -> Refusal {
 	refuse( 429 , "too many requests" ).code( code::RATE_LIMITED ).retry_after( retry_after )
 }
 

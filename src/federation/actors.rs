@@ -211,6 +211,7 @@ pub fn keep( remote: &Remote , value: &Value ) -> Result<Account> {
 		own.fields = fields;
 		own.locked = value.get( "manuallyApprovesFollowers" ).and_then( Value::as_bool ).unwrap_or( false );
 		own.discoverable = value.get( "discoverable" ).and_then( Value::as_bool ).unwrap_or( false );
+		own.hidden_from_search = !value.get( "indexable" ).and_then( Value::as_bool ).unwrap_or( false );
 		own.bot = is_a( value , &[ "Service" , "Application" ] );
 		own.url = url.to_string();
 		own.inbox = inbox.to_string();

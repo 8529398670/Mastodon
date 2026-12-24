@@ -140,10 +140,43 @@ const People = {
 			return Social.timeline( body , load );
 		};
 		tabs.forEach( ( name ) => bar.append( Dom.el( "button" , { class: "nav-link" , text: SocialApi.text( "tab_" + name ) , attrs: { type: "button" , role: "tab" , "data-tab": name } , on: { click: () => open( name ) } } ) ) );
-		holder.replaceChildren( head , bar , body );
+		const finder = Social.canVisitorsSearch && account.indexable ? this.finder( account , body , ( isSearching ) => {
+			if ( isSearching ) Dom.all( "button" , bar ).forEach( ( button ) => {
+				button.classList.remove( "active" );
+				button.setAttribute( "aria-selected" , "false" );
+			} );
+			else SocialApi.attempt( () => open( "posts" ) );
+		} ) : null;
+		holder.replaceChildren( ...[ head , finder , bar , body ].filter( Boolean ) );
 		Social.title( Posts.name( account ) );
 		await draw();
 		await open( tab || "posts" );
+	},
+
+	// Searches one person's posts, for someone who is not signed in. Only when
+	// it is sent, not at each letter: visitors have few searches a minute.
+	finder( account , body , onChange ) {
+		const input = Dom.el( "input" , { class: "form-control" , attrs: { type: "search" , minlength: 2 , maxlength: 100 , "aria-label": SocialApi.text( "search_posts_label" ) , placeholder: SocialApi.text( "search_posts_label" ) } } );
+		const form = Dom.el( "form" , { class: "d-flex gap-2" , attrs: { role: "search" } , children: [ input , Dom.el( "button" , { class: "btn btn-primary" , text: SocialApi.text( "search_button" ) , attrs: { type: "submit" } } ) ] } );
+		const say = ( key ) => body.replaceChildren( Dom.el( "p" , { class: "text-body-secondary text-center py-4 mb-0" , attrs: { role: "status" } , text: SocialApi.text( key ) } ) );
+		Dom.onSubmit( form , async ( event ) => {
+			event.preventDefault();
+			const text = input.value.trim();
+			if ( text === "" ) {
+				onChange( false );
+				return;
+			}
+			onChange( true );
+			try {
+				const found = ( await SocialApi.get( "/api/v2/search" , { q: text , type: "statuses" , account_id: account.id , limit: 20 } ) ).statuses;
+				if ( found.length === 0 ) say( "empty_search" );
+				else body.replaceChildren( ...found.map( ( each ) => Posts.kept( each , { reader: false } ) ) );
+			} catch ( error ) {
+				if ( error.status === 429 ) say( "search_too_many" );
+				else body.replaceChildren( Dom.el( "p" , { class: "text-danger text-center py-4 mb-0" , attrs: { role: "alert" } , text: error.message } ) );
+			}
+		} );
+		return form;
 	},
 
 	head( account , relationship , isOwn , redraw ) {
@@ -200,6 +233,7 @@ const People = {
 			{ name: "header" , label: SocialApi.text( "profile_header" ) , type: "file" },
 			{ name: "locked" , label: SocialApi.text( "profile_locked" ) , type: "checkbox" , value: me.locked , help: SocialApi.text( "profile_locked_help" ) },
 			{ name: "discoverable" , label: SocialApi.text( "profile_discoverable" ) , type: "checkbox" , value: me.discoverable },
+			{ name: "indexable" , label: SocialApi.text( "profile_indexable" ) , type: "checkbox" , value: me.indexable , help: SocialApi.text( "profile_indexable_help" ) },
 			{ name: "bot" , label: SocialApi.text( "profile_bot" ) , type: "checkbox" , value: me.bot },
 			{ name: "privacy" , label: SocialApi.text( "profile_privacy" ) , type: "select" , value: own.privacy , options: [ "public" , "unlisted" , "private" ].map( ( value ) => ( { value: value , label: SocialApi.text( "visibility_" + value ) } ) ) },
 		];
@@ -213,7 +247,7 @@ const People = {
 			fields: fields,
 			save: async ( values ) => {
 				const form = new FormData();
-				[ "display_name" , "note" , "locked" , "discoverable" , "bot" ].forEach( ( name ) => form.append( name , values[ name ] ) );
+				[ "display_name" , "note" , "locked" , "discoverable" , "indexable" , "bot" ].forEach( ( name ) => form.append( name , values[ name ] ) );
 				form.append( "source[privacy]" , values.privacy );
 				[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
 					form.append( "fields_attributes[" + index + "][name]" , values[ "label" + index ] );

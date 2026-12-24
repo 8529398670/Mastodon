@@ -9,6 +9,8 @@ const Social = {
 	stream: null,
 	place: null,
 	unread: 0,
+	// Only on a public page: whether its visitor may search posts.
+	canVisitorsSearch: false,
 
 	screens: [ "home" , "local" , "notifications" , "direct" , "search" , "people" , "bookmarks" , "favourites" , "lists" , "filters" , "profile" , "post" , "tag" , "list" ],
 
@@ -71,6 +73,9 @@ const Social = {
 		if ( name !== "profile" && name !== "post" ) return false;
 		const holder = Dom.get( "public-page" );
 		try {
+			const server = await SocialApi.get( "/api/v2/instance" );
+			this.profile.domain = server.domain;
+			this.canVisitorsSearch = server.configuration.search.signed_out_posts;
 			if ( name === "profile" ) await People.profile( holder , path.slice( 2 ) );
 			else await this.thread( holder , path.split( "/" )[ 2 ] );
 		} catch ( error ) {

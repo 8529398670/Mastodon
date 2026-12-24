@@ -77,6 +77,8 @@ pub enum Budget {
 	Federation,
 	SignIn,
 	Upload,
+	/// Searches by someone who is not signed in, counted by the route.
+	Search,
 }
 
 impl Budget {
@@ -87,6 +89,7 @@ impl Budget {
 			Budget::Federation => "federation",
 			Budget::SignIn => "sign-in",
 			Budget::Upload => "upload",
+			Budget::Search => "search",
 		}
 	}
 }

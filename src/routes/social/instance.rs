@@ -43,6 +43,8 @@ fn configuration( c: &Ctx , mode: Mode ) -> Value {
 			"max_expiration": polls::LONGEST,
 		},
 		"translation": { "enabled": false },
+		// Not Mastodon's: whether a public profile has a search box.
+		"search": { "signed_out_posts": social.public_pages && social.public_search },
 		"vapid": { "public_key": "" },
 		"timelines_access": {
 			"live_feeds": { "local": "authenticated" , "remote": "authenticated" },

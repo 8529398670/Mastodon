@@ -10,7 +10,7 @@ mod migrate;
 use std::cell::RefCell;
 use std::fs;
 use std::path::{ Path , PathBuf };
-use std::sync::{ Condvar , Mutex };
+use std::sync::{ Arc , Condvar , Mutex };
 use std::time::{ Duration , Instant };
 
 use redb::{ Database , ReadableDatabase , ReadableTable , TableDefinition , TableError };
@@ -19,6 +19,7 @@ use serde::de::DeserializeOwned;
 
 use crate::encryption::Key;
 use crate::errors::{ Context , Result };
+use crate::models::social::search::Index;
 
 pub use file::{ SealedField , check_file , is_open_elsewhere , rekey_file };
 pub use migrate::Migration;
@@ -296,6 +297,7 @@ pub struct Store {
 	root: Key,
 	seal: Option<Key>,
 	writer: Gate,
+	search_index: Arc<Index>,
 }
 
 impl Store {
@@ -312,6 +314,7 @@ impl Store {
 			root: options.root.clone(),
 			seal: options.encrypt.then( || options.root.subkey( "db" ) ),
 			writer: Gate::default(),
+			search_index: Arc::default(),
 		};
 		set_private( path )?;
 		store.prepare( is_new , options.migrations )?;
@@ -415,6 +418,16 @@ impl<'s> Tx<'s> {
 	/// See [`Store::key`].
 	pub fn key( &self , purpose: &str ) -> Key {
 		self.store.key( purpose )
+	}
+
+	/// The database itself, for work that needs a newer moment of it.
+	pub fn store( &self ) -> &'s Store {
+		self.store
+	}
+
+	/// The words of this database's posts.
+	pub fn search_index( &self ) -> &'s Arc<Index> {
+		&self.store.search_index
 	}
 
 	/// Runs `work` once this write has committed, and never if it does not.

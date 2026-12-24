@@ -3,7 +3,7 @@
 mod ctx;
 pub mod headers;
 pub mod limits;
-mod pipeline;
+pub mod pipeline;
 mod response;
 mod route;
 pub mod wire;

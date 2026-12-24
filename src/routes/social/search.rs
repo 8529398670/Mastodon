@@ -1,19 +1,28 @@
+use std::time::Duration;
+
 use macros::route;
 use serde_json::{ Value , json };
 
 use super::{ read , viewer };
-use crate::db::STATUSES;
-use crate::errors::Result;
+use crate::errors::{ Result , code , refuse };
 use crate::federation::fetch::Found;
 use crate::http::Ctx;
-use crate::http::wire::Params;
+use crate::http::limits::{ Budget , Limiter , OverBudget , budget_key };
+use crate::http::pipeline::too_many;
+use crate::http::wire::{ Params , token_invalid };
 use crate::models::social::entities::Render;
 use crate::models::social::statuses::{ self , Status , Tag };
 use crate::models::social::visibility::{ Viewer , can_see };
-use crate::models::social::{ Cx , accounts , graph };
+use crate::models::social::search::{ self , Wanted };
+use crate::models::social::{ Cx , accounts , unprocessable };
 
-/// Posts a search looks at, newest first.
-const MOST_READ: usize = 20_000;
+const MINUTE: Duration = Duration::from_secs( 60 );
+/// The longest search for words, in characters.
+const LONGEST_QUERY: usize = 100;
+// What someone who is not signed in may ask for.
+const SHORTEST_QUERY: usize = 2;
+const MOST_WORDS: usize = 8;
+const MOST_FOR_VISITORS: usize = 20;
 
 /// Someone, or a post, on another server, by its address. Only while
 /// federation is on, and only for someone signed in.
@@ -39,46 +48,66 @@ fn by_address( cx: &Cx , query: &str ) -> Result<Option<Status>> {
 	}
 }
 
-/// Posts with all of the words. Of other people's only what is open to all is
-/// searched, so a search never tells more than the timelines do.
-fn posts( cx: &Cx , viewer: Viewer , query: &str , from: Option<u64> , limit: usize , offset: usize ) -> Result<Vec<Status>> {
+/// The post an address names, or posts with the words.
+fn posts( cx: &Cx , viewer: Viewer , wanted: &Wanted ) -> Result<Vec<Status>> {
+	let query = wanted.query;
 	if let Some( found ) = by_address( cx , query )? {
 		return Ok( if can_see( cx.tx , viewer , &found )? { vec![ found ] } else { Vec::new() } );
 	}
-	let words: Vec<String> = query.split_whitespace().map( str::to_lowercase ).collect();
-	if words.is_empty() {
-		return Ok( Vec::new() );
+	let length = query.chars().count();
+	if length > LONGEST_QUERY {
+		// An address nobody here knows is only not found.
+		if !query.contains( char::is_whitespace ) && query.contains( "://" ) {
+			return Ok( Vec::new() );
+		}
+		return Err( unprocessable( format!( "Search for at most {LONGEST_QUERY} characters" ) ).into() );
 	}
-	let mut found = Vec::new();
-	let mut page = crate::db::Page { limit: 200 , ..Default::default() };
-	let mut read = 0;
-	while found.len() < limit + offset && read < MOST_READ {
-		let rows = cx.tx.page::<Status>( STATUSES , b"" , &page )?;
-		let Some( ( last , _ ) ) = rows.last() else { break };
-		page.max_id = Some( *last );
-		read += rows.len();
-		for ( _ , status ) in rows {
-			if status.reblog_of.is_some() || from.is_some_and( |from| from != status.account_id ) {
-				continue;
-			}
-			let is_own = viewer.id() == Some( status.account_id );
-			if !is_own && !status.is_open() {
-				continue;
-			}
-			let text = format!( "{} {}" , status.spoiler , status.words() ).to_lowercase();
-			if !words.iter().all( |word| text.contains( word.as_str() ) ) || !can_see( cx.tx , viewer , &status )? {
-				continue;
-			}
-			if let Some( own ) = viewer.id()
-				&& let Some( author ) = accounts::get( cx.tx , status.account_id )?
-				&& graph::hides( cx.tx , own , &author )?
-			{
-				continue;
-			}
-			found.push( status );
+	if viewer.id().is_none() {
+		if length < SHORTEST_QUERY {
+			return Ok( Vec::new() );
+		}
+		if query.split_whitespace().count() > MOST_WORDS {
+			return Err( unprocessable( format!( "Search for at most {MOST_WORDS} words" ) ).into() );
 		}
 	}
-	Ok( found.into_iter().skip( offset ).take( limit ).collect() )
+	search::find( cx , viewer , wanted )
+}
+
+/// Counts a search by someone who is not signed in: against their address
+/// first, so that one of them alone cannot use up what all of them share.
+fn take_turn( visitors: &Limiter , address: &str , instance: &str , own: i64 , all: i64 ) -> Result<() , ( String , OverBudget )> {
+	for ( who , max ) in [ ( address.to_string() , own ) , ( format!( "everyone at {instance}" ) , all ) ] {
+		if let Err( over ) = visitors.take( ( Budget::Search , who.clone() ) , max , MINUTE ) {
+			return Err( ( who , over ) );
+		}
+	}
+	Ok( () )
+}
+
+/// Whether someone who is not signed in may search at all, and now.
+fn admit_visitor( c: &Ctx , offset: usize ) -> Result<()> {
+	let config = c.config();
+	let social = &config.social;
+	if !social.public_pages {
+		return Err( token_invalid().into() );
+	}
+	take_turn(
+		&c.app.visitors,
+		&budget_key( c.ip ),
+		&c.scope()?.id,
+		social.public_search_max,
+		social.public_search_total_max,
+	)
+	.map_err( |( who , over )| {
+		if over.first {
+			c.app.system_warning( &format!( "rate limit reached: search budget used up for {who}" ) );
+		}
+		too_many( over.retry_after )
+	} )?;
+	if offset > 0 {
+		return Err( refuse( 401 , "Sign in to see more results" ).code( code::NOT_AUTHENTICATED ).into() );
+	}
+	Ok( () )
 }
 
 fn tags( cx: &Cx , query: &str , limit: usize ) -> Result<Vec<Tag>> {
@@ -98,10 +127,16 @@ fn tags( cx: &Cx , query: &str , limit: usize ) -> Result<Vec<Tag>> {
 	wire = "mastodon",
 	scope = "read:search",
 )]
-fn search( c: &Ctx , p: Params ) -> Result<Value> {
+fn find( c: &Ctx , p: Params ) -> Result<Value> {
 	let query = p.text( "q" ).unwrap_or_default().trim().to_string();
-	let limit = p.number( "limit" ).unwrap_or( 20 ).clamp( 1 , 40 ) as usize;
+	let is_visitor = c.actor.borrow().is_none();
+	let most = if is_visitor { MOST_FOR_VISITORS } else { 40 };
+	let limit = ( p.number( "limit" ).unwrap_or( 20 ) as usize ).clamp( 1 , most );
 	let offset = p.number( "offset" ).unwrap_or( 0 ).min( 1000 ) as usize;
+	if is_visitor {
+		admit_visitor( c , offset )?;
+	}
+	let has_posts = !is_visitor || c.config().social.public_search;
 	let kind = p.filled( "type" );
 	let wants = |name: &str| kind.as_deref().is_none_or( |kind| kind == name );
 	let looked = if p.is( "resolve" ) { resolve( c , &query )? } else { None };
@@ -121,9 +156,9 @@ fn search( c: &Ctx , p: Params ) -> Result<Value> {
 			people.drain( ..offset.min( people.len() ) );
 		}
 		let found = match looked {
-			_ if !wants( "statuses" ) => Vec::new(),
+			_ if !wants( "statuses" ) || !has_posts => Vec::new(),
 			Some( Found::Status( id ) ) => statuses::seen( cx.tx , viewer , id ).into_iter().collect(),
-			_ => posts( cx , viewer , &query , p.number( "account_id" ) , limit , offset )?,
+			_ => posts( cx , viewer , &Wanted { query: &query , from: p.number( "account_id" ) , limit , offset } )?,
 		};
 		let tags = if wants( "hashtags" ) && offset == 0 { tags( cx , &query , limit )? } else { Vec::new() };
 		let tags: Result<Vec<Value>> = tags.iter().map( |tag| render.tag( tag ) ).collect();
@@ -133,4 +168,20 @@ fn search( c: &Ctx , p: Params ) -> Result<Value> {
 			"hashtags": tags?,
 		} ) )
 	} )
+}
+
+#[cfg( test )]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn one_visitor_cannot_use_up_the_turns_of_all() {
+		let visitors = Limiter::default();
+		let is_let_in = |who: &str| take_turn( &visitors , who , "one" , 2 , 5 ).is_ok();
+		let answers: Vec<bool> = ( 0..9 ).map( |_| is_let_in( "a" ) ).collect();
+		assert_eq!( answers.iter().filter( |on| **on ).count() , 2 );
+		// Only the two that were let in were counted for everyone.
+		assert_eq!( [ "b" , "b" , "c" , "d" ].map( is_let_in ) , [ true , true , true , false ] );
+		assert!( take_turn( &visitors , "e" , "two" , 2 , 5 ).is_ok() , "another instance has its own" );
+	}
 }

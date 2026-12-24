@@ -92,6 +92,7 @@ fn update_credentials( c: &Ctx , p: Params ) -> Result<Value> {
 		locked: p.flag( "locked" ),
 		bot: p.flag( "bot" ),
 		discoverable: p.flag( "discoverable" ),
+		indexable: p.flag( "indexable" ),
 		default_visibility: source.filled( "privacy" ).and_then( |text| Visibility::parse( &text ) ),
 		default_sensitive: source.flag( "sensitive" ),
 		default_language: source.text( "language" ),

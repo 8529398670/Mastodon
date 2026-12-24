@@ -17,6 +17,7 @@ pub mod notifications;
 pub mod oauth;
 pub mod polls;
 pub mod reports;
+pub mod search;
 pub mod statuses;
 pub mod text;
 pub mod timelines;
