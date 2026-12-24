@@ -1,43 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!-- The source of static/icon.png: rsvg-convert -w 1024 misc/icon.svg -o static/icon.png -->
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#a99af0"/>
-      <stop offset="0.55" stop-color="#d898e6"/>
-      <stop offset="1" stop-color="#f28fb3"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#sky)"/>
-  <!-- ears -->
-  <path d="M340 370C240 280 92 320 84 460C77 590 180 690 320 660Z" fill="#fff6fb"/>
-  <path d="M315 430C250 365 155 385 150 470C146 550 205 610 300 600Z" fill="#f7a3c4"/>
-  <path d="M684 370C784 280 932 320 940 460C947 590 844 690 704 660Z" fill="#fff6fb"/>
-  <path d="M709 430C774 365 869 385 874 470C878 550 819 610 724 600Z" fill="#f7a3c4"/>
-  <!-- tusks -->
-  <g fill="none" stroke="#fff1c9" stroke-width="62" stroke-linecap="round">
-    <path d="M372 680C365 800 290 830 236 762"/>
-    <path d="M652 680C659 800 734 830 788 762"/>
-  </g>
-  <!-- head and trunk -->
-  <path d="M512 170C690 170 784 300 784 462C784 612 712 700 612 730L602 822C595 884 562 914 512 914C462 914 429 884 422 822L412 730C312 700 240 612 240 462C240 300 334 170 512 170Z" fill="#fff6fb"/>
-  <!-- trunk folds -->
-  <g fill="none" stroke="#dcb4dc" stroke-width="24" stroke-linecap="round">
-    <path d="M462 750Q512 772 562 750"/>
-    <path d="M468 822Q512 842 556 822"/>
-  </g>
-  <!-- woolly tuft and fringe -->
-  <path d="M244 420C240 270 330 160 440 152C420 120 430 92 456 80C466 104 480 116 494 120C494 92 508 66 536 56C540 86 556 104 572 112C584 100 600 94 620 98C620 122 608 142 590 154C696 172 784 276 780 420C726 412 690 380 672 330C650 376 610 392 580 380C545 366 522 336 512 300C502 336 479 366 444 380C414 392 374 376 352 330C334 380 298 412 244 420Z" fill="#6b4a8c"/>
-  <!-- face -->
-  <g fill="#3b2850">
-    <circle cx="382" cy="510" r="52"/>
-    <circle cx="642" cy="510" r="52"/>
-  </g>
-  <g fill="#ffffff">
-    <circle cx="400" cy="491" r="18"/>
-    <circle cx="660" cy="491" r="18"/>
-  </g>
-  <g fill="#f7a3c4">
-    <ellipse cx="334" cy="612" rx="46" ry="30"/>
-    <ellipse cx="690" cy="612" rx="46" ry="30"/>
-  </g>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a58c"/><stop offset="1" stop-color="#a67c63"/></linearGradient></defs>
+  <!-- close-up: the whole icon is the face -->
+  <rect width="1024" height="1024" fill="url(#g)"/>
+  <path d="M290 600H462C466 740 446 850 404 915C390 936 366 934 354 912C308 830 288 730 290 600Z" fill="#fffaf0"/>
+  <path d="M734 600H562C558 740 578 850 620 915C634 936 658 934 670 912C716 830 736 730 734 600Z" fill="#fffaf0"/>
+  <ellipse cx="512" cy="655" rx="74" ry="78" fill="#b5625a"/>
+  <ellipse cx="330" cy="540" rx="216" ry="164" fill="#fbeee2"/>
+  <ellipse cx="694" cy="540" rx="216" ry="164" fill="#fbeee2"/>
+  <path d="M512 350C590 350 630 380 630 420C630 470 565 512 512 512C459 512 394 470 394 420C394 380 434 350 512 350Z" fill="#3d2a22"/>
+  <ellipse cx="470" cy="394" rx="32" ry="14" fill="#fff" opacity="0.55"/>
+  <g fill="#3d2a22"><circle cx="268" cy="268" r="70"/><circle cx="756" cy="268" r="70"/></g>
+  <g fill="#fff"><circle cx="292" cy="242" r="25"/><circle cx="780" cy="242" r="25"/></g>
+  <g fill="#d3a58c"><circle cx="220" cy="530" r="20"/><circle cx="310" cy="570" r="20"/><circle cx="235" cy="616" r="20"/><circle cx="804" cy="530" r="20"/><circle cx="714" cy="570" r="20"/><circle cx="789" cy="616" r="20"/></g>
 </svg>
