@@ -20,7 +20,7 @@ use crate::models::users::NewUser;
 use crate::models::{ By , Kind , Role , User , api_keys , owner , users };
 use std::path::Path;
 
-use super::backend::{ ImportAsk , InviteMade };
+use super::backend::{ ImportAsk , InviteMade , OpenPostsAsk , PostsOpened };
 use crate::models::invite_links::{ self , NewInviteLink };
 use crate::models::social::import;
 use crate::models::two_factor;
@@ -414,6 +414,12 @@ impl Backend for Direct<'_> {
 			quota: self.config.files.quota_bytes_per_user.max( 0 ) as u64,
 		};
 		import::run( &scope.store , &crate::social::dirs( &scope ) , limits , ask.user_id , &ask.posts )
+	}
+
+	fn open_posts( &self , ask: &OpenPostsAsk ) -> Result<PostsOpened> {
+		let scope = self.enter()?;
+		scope.store.read( |tx| users::get( tx , ask.user_id )?.ok_or_else( || no_user( ask.user_id ).into() ) )?;
+		Ok( PostsOpened { count: import::open_up( &scope.store , ask.user_id , ask.dry_run )? } )
 	}
 
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone> {

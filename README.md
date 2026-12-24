@@ -101,6 +101,10 @@ are not brought in, and a mention becomes plain text.
 `manage import-posts --user-id <n>` is the server's side of it. It reads one
 post a line, as Mastodon's API gives it, with each file in base64 as `data`.
 
+`manage open-posts --user-id <n>` counts the followers-only posts an account
+brought in, and with `--yes` makes them public. Direct posts, and posts made
+here, stay as they are.
+
 ## What it does not do
 
 Push notifications, video conversion (videos are stored as sent, with their

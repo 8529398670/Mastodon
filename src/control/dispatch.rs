@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::http::{ Reply , Request };
 use crate::errors::as_refusal;
 use crate::manage::backend::{ Backend , LinkAsk };
-use crate::manage::backend::{ BackupAsk , ImportAsk , RestoreInstanceAsk };
+use crate::manage::backend::{ BackupAsk , ImportAsk , OpenPostsAsk , RestoreInstanceAsk };
 
 #[derive( Debug , Deserialize )]
 #[serde( deny_unknown_fields )]
@@ -96,6 +96,7 @@ enum Op<'a> {
 	DeleteKey( &'a str ),
 	NewInvite,
 	ImportPosts,
+	OpenPosts,
 	Backup,
 	RestoreInstance,
 }
@@ -133,6 +134,7 @@ fn route<'a>( method: &str , segments: &[ &'a str ] ) -> Result<Op<'a> , Reply> 
 		[ "v1" , "api-keys" , id , "delete" ] => ( Op::DeleteKey( id ) , "POST" ),
 		[ "v1" , "invite-links" ] => ( Op::NewInvite , "POST" ),
 		[ "v1" , "posts" , "import" ] => ( Op::ImportPosts , "POST" ),
+		[ "v1" , "posts" , "open" ] => ( Op::OpenPosts , "POST" ),
 		[ "v1" , "backup" ] => ( Op::Backup , "POST" ),
 		[ "v1" , "instances" , "restore" ] => ( Op::RestoreInstance , "POST" ),
 		_ => return Err( unknown() ),
@@ -194,6 +196,7 @@ pub fn dispatch( backend: &dyn Backend , request: &Request ) -> Reply {
 			answer( backend.create_invite( new.user_id , &new.label , new.uses , new.days ) )
 		} ),
 		Op::ImportPosts => with::<ImportAsk>( body , |ask| answer( backend.import_posts( &ask ) ) ),
+		Op::OpenPosts => with::<OpenPostsAsk>( body , |ask| answer( backend.open_posts( &ask ) ) ),
 		Op::Backup => with::<BackupAsk>( body , |ask| answer( backend.backup( &ask ) ) ),
 		Op::RestoreInstance => {
 			with::<RestoreInstanceAsk>( body , |ask| answer( backend.restore_instance( &ask ) ) )

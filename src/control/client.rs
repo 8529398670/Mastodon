@@ -249,6 +249,10 @@ impl Backend for Client {
 		self.call( "POST" , super::http::IMPORT , Some( ask ) , true )
 	}
 
+	fn open_posts( &self , ask: &OpenPostsAsk ) -> Result<PostsOpened> {
+		self.call( "POST" , "/v1/posts/open" , Some( ask ) , true )
+	}
+
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone> {
 		self.call( "POST" , "/v1/backup" , Some( ask ) , true )
 	}

@@ -163,6 +163,12 @@ const SPECS: &[ Spec ] = &[
 		scoped: Scoped::Any,
 	},
 	Spec {
+		name: "open-posts",
+		flags: &[ value( "user-id" ) , switch( "yes" ) ],
+		tier: Tier::Accounts,
+		scoped: Scoped::Any,
+	},
+	Spec {
 		name: "backup",
 		flags: &[ value( "out" ) , switch( "include-key" ) ],
 		tier: Tier::Accounts,

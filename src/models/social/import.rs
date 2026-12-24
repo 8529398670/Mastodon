@@ -10,7 +10,7 @@ use serde::{ Deserialize , Serialize };
 use super::media::{ self , Prepared };
 use super::statuses::{ self , Status , Visibility };
 use super::text::{ self , Token };
-use super::{ Account , Cx , Effects , Env , accounts , id_at };
+use super::{ Account , Cx , Effects , Env , accounts , id_at , timelines };
 use crate::db::{ IMPORTED , STATUSES , Store , Tx };
 use crate::encryption::{ from_base64 , sha256_hex };
 use crate::errors::{ Result , as_refusal , conflict };
@@ -271,6 +271,34 @@ pub fn run( store: &Store , dirs: &Dirs , limits: Limits , user_id: u64 , posts:
 	Ok( outcomes )
 }
 
+/// Makes the followers-only posts an account brought in public, and answers how
+/// many there are. Direct ones, and posts made here, stay as they are. With
+/// `is_trial` they are only counted. Nobody is told.
+pub fn open_up( store: &Store , user_id: u64 , is_trial: bool ) -> Result<usize> {
+	let ( env , fx ) = ( Env::default() , Effects::default() );
+	let work = |tx: &Tx| {
+		let cx = Cx { tx , env: &env , fx: &fx };
+		let author = author( tx , user_id )?;
+		let mut count = 0;
+		for ( _ , row ) in tx.entries_from::<Known>( IMPORTED , &author.id.to_be_bytes() )? {
+			let Some( mut status ) = statuses::get( tx , row.status )? else { continue };
+			if status.account_id != author.id || status.visibility != Visibility::Private {
+				continue;
+			}
+			count += 1;
+			if is_trial {
+				continue;
+			}
+			status.visibility = Visibility::Public;
+			let before = status.clone();
+			statuses::replace( &cx , &author , &before , &status )?;
+			timelines::spread( &cx , &author , &status , false )?;
+		}
+		Ok( count )
+	};
+	if is_trial { store.read( work ) } else { store.write( work ) }
+}
+
 fn author( tx: &Tx , user_id: u64 ) -> Result<Account> {
 	accounts::of_user( tx , user_id )?.filter( Account::is_shown ).ok_or_else( || {
 		conflict( "this account has no name on the social server yet: sign in as it and choose one first" ).into()
@@ -337,7 +365,7 @@ fn keep( cx: &Cx , user_id: u64 , read: &Ready , files: &[ u64 ] ) -> Result<Don
 #[cfg( test )]
 mod tests {
 	use super::super::test_support::Town;
-	use super::super::timelines::{ self , Wanted };
+	use super::super::timelines::Wanted;
 	use super::super::visibility::Viewer;
 	use super::super::{ graph , notifications };
 	use super::*;
@@ -409,6 +437,39 @@ mod tests {
 		assert_eq!( shown( &town , Viewer::Account( ann.id ) , &ann ).len() , 2 );
 		let seen = shown( &town , Viewer::Account( bob.id ) , &ann );
 		assert_eq!( seen.iter().map( |status| status.text.as_str() ).collect::<Vec<_>>() , [ "for all" ] );
+	}
+
+	#[test]
+	fn followers_only_posts_can_be_made_public_later() {
+		let town = Town::new();
+		let ( ann , bob ) = ( town.person( "Ann" ) , town.person( "Bob" ) );
+		let with = |id: &str , visibility: &str| Post {
+			visibility: visibility.into(),
+			..post( id , "2020-01-01T00:00:00Z" , &format!( "<p>{visibility} #old</p>" ) )
+		};
+		bring( &town , &ann , &[ with( "1" , "private" ) , with( "2" , "direct" ) , with( "3" , "public" ) ] );
+		bring( &town , &bob , &[ with( "1" , "private" ) ] );
+		town.post( &ann , "made here" , Visibility::Private );
+		let texts = |statuses: Vec<Status>| {
+			let mut texts: Vec<String> = statuses.into_iter().map( |status| status.text ).collect();
+			texts.sort();
+			texts
+		};
+		let seen = || texts( shown( &town , Viewer::Anonymous , &ann ) );
+		let page = Page { limit: 40 , ..Page::default() };
+		assert_eq!( open_up( &town.store , ann.user_id , true ).unwrap() , 1 );
+		assert_eq!( seen() , [ "public #old" ] );
+		assert_eq!( open_up( &town.store , ann.user_id , false ).unwrap() , 1 );
+		assert_eq!( open_up( &town.store , ann.user_id , false ).unwrap() , 0 );
+		assert_eq!( seen() , [ "private #old" , "public #old" ] );
+		let public = town.read( |cx| timelines::public( cx , Viewer::Anonymous , true , false , &page ) );
+		assert_eq!( texts( public ) , [ "private #old" , "public #old" ] );
+		let tagged = town.read( |cx| timelines::tag( cx , Viewer::Anonymous , "old" , true , false , &page ) );
+		assert_eq!( texts( tagged ) , [ "private #old" , "public #old" ] );
+		assert!( shown( &town , Viewer::Anonymous , &bob ).is_empty() );
+		let own = shown( &town , Viewer::Account( ann.id ) , &ann );
+		assert!( own.iter().all( |status| status.edited_at.is_none() ) );
+		assert_eq!( town.read( |cx| accounts::require( cx.tx , ann.id ) ).statuses , 3 );
 	}
 
 	#[test]

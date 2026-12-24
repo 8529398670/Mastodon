@@ -11,7 +11,7 @@ use super::Env;
 use super::archive;
 use super::args::{ self , Flags };
 use super::backend::{ Backend , Ended , KeyRow , LoginMade , UserRow };
-use super::backend::{ BackupAsk , RestoreInstanceAsk };
+use super::backend::{ BackupAsk , OpenPostsAsk , RestoreInstanceAsk };
 use crate::banner;
 use crate::config::layout::{ self , Address };
 use crate::encryption::Key;
@@ -43,6 +43,7 @@ pub fn run( name: &str , flags: &Flags , backend: &dyn Backend , env: &Env ) -> 
 		"delete-key" => delete_key( flags , backend ),
 		"create-invite" => create_invite( flags , backend , &address , env ),
 		"import-posts" => super::import::run( flags , backend ),
+		"open-posts" => open_posts( flags , backend ),
 		"backup" => backup( flags , backend ),
 		"restore-instance" => restore_instance( flags , backend , env.instance.as_deref() ),
 		other => bail!( "unknown command `{other}`" ),
@@ -318,6 +319,17 @@ fn create_invite( flags: &Flags , backend: &dyn Backend , address: &Address , en
 		);
 	}
 	banner::invite_link( address , &made.label , &made.credential , made.expires_at );
+	Ok( () )
+}
+
+fn open_posts( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
+	let ask = OpenPostsAsk { user_id: flags.user_id()? , dry_run: !flags.is_on( "yes" ) };
+	let count = backend.open_posts( &ask )?.count;
+	if ask.dry_run {
+		println!( "{count} imported followers-only posts would become public: add --yes to go ahead" );
+	} else {
+		println!( "{count} imported followers-only posts are now public" );
+	}
 	Ok( () )
 }
 

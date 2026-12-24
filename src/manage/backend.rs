@@ -100,6 +100,19 @@ pub struct ImportAsk {
 	pub posts: Vec<Post>,
 }
 
+#[derive( Debug , Clone , Serialize , Deserialize )]
+#[serde( deny_unknown_fields )]
+pub struct OpenPostsAsk {
+	pub user_id: u64,
+	/// Only counts them.
+	pub dry_run: bool,
+}
+
+#[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
+pub struct PostsOpened {
+	pub count: usize,
+}
+
 #[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
 pub struct InstanceRow {
 	pub iid: String,
@@ -171,6 +184,8 @@ pub trait Backend {
 	fn create_invite( &self , user_id: u64 , label: &str , uses: i64 , days: i64 ) -> Result<InviteMade>;
 	/// Posts an account made on another Mastodon server.
 	fn import_posts( &self , ask: &ImportAsk ) -> Result<Vec<Outcome>>;
+	/// Makes the followers-only posts it brought in public.
+	fn open_posts( &self , ask: &OpenPostsAsk ) -> Result<PostsOpened>;
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone>;
 	fn restore_instance( &self , ask: &RestoreInstanceAsk ) -> Result<InstanceRestoreDone>;
 }
