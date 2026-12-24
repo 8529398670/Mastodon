@@ -1,0 +1,54 @@
+# Where this app departs from the webserver spec
+
+The base is the `rust-webserver` template, whose own departures are listed with
+that skill. These are the ones this app adds. Rule numbers are those of
+`webserver-spec`.
+
+## One instance is public
+
+- **Rule:** INST-6 (the instance comes from the caller's credential alone).
+- **What we do:** WebFinger, actors, inboxes, app registration and the public
+  pages have no credential, so they act on one *home* instance: the only one
+  there is, or the one named in `social.home_instance`. Nothing in a request can
+  choose another. Every other instance keeps the rule and has no phone apps and
+  no federation.
+- **Where:** `src/http/wire.rs`, `src/social.rs`
+
+## The owner's Federation routes act on the home instance
+
+- **Rule:** INST-6, and the owner's control session holding no instance data.
+- **What we do:** `/api/owner/federation` reads and writes the server list and
+  the locked name, which are kept in the home instance's database.
+- **Where:** `src/routes/federation.rs`
+
+## Routes in somebody else's format
+
+- **Rule:** the JSON, error and method conventions of the API chapter.
+- **What we do:** a route declared with `wire = "mastodon"`, `"oauth"` or
+  `"activitypub"` answers in that protocol's shapes. It accepts forms and
+  multipart bodies as well as JSON, uses `PUT`, `PATCH` and `DELETE`, sends CORS
+  headers without cookies, and is not in the MCP tools or the API reference.
+  Posts from other sites are accepted there only because no cookie is read on
+  them.
+- **Where:** `src/http/wire.rs`, `macros/src/route.rs`
+
+## A token in a URL
+
+- **Rule:** no secret in a URL.
+- **What we do:** `/api/v1/streaming` also reads `access_token` from the query,
+  because a browser's WebSocket cannot send a header and phone apps rely on it.
+  The request log leaves the value out. No other route reads one.
+- **Where:** `lift_stream_token` in `src/http/wire.rs`
+
+## Posts are not copied between accounts
+
+- **Rule:** AUTH-57 (what an account keeps follows it).
+- **What we do:** posts, the profile, followers and signing keys are listed as
+  not copied. They are not exported or moved to another instance either: they are
+  tied to a name other people follow.
+- **Where:** `app_parts()` in `src/models/user_data.rs`
+
+## A higher request limit
+
+- `server.rate_limit_max` is 300 and not 120: a timeline with pictures is many
+  requests.

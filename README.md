@@ -1,1 +1,78 @@
-README.md
+# Mastodon
+
+A small social server that Mastodon phone apps can use. It stands alone, with
+local accounts only, until its owner switches federation on. Written in Rust
+from the public Mastodon API and ActivityPub documents; it contains no Mastodon
+code.
+
+## Running it
+
+```bash
+scripts/run.sh          # build and start here
+scripts/login.sh        # print a login link
+docker/run.sh           # build and start in Docker
+./gitPushUpdate.sh      # commit and push; the live machine rebuilds itself
+```
+
+Nobody can sign up. The owner or an admin makes a login link or an invite link,
+and each person chooses their name on the first visit. The name is permanent.
+
+## Phone apps
+
+Enter the server's address in the app and sign in with the page it opens. Apps
+need https, so they cannot use a plain `http://` address. Signing in there takes a
+password, set on the Account screen, or a pasted login link. Apps update while
+they are open; there are no push notifications.
+
+## Federation
+
+Off by default. While it is off every federation address answers 404, nothing is
+sent or fetched, and the Federated timeline is hidden.
+
+The owner's **Federation** screen has three choices:
+
+| Mode | Who can talk to this server |
+|---|---|
+| Off | Nobody |
+| Only servers I allow | The servers marked Allowed |
+| Every server except those I block | Everyone else |
+
+The first switch-on asks for this server's name, for example
+`social.example.com`, and **that name can never be changed afterwards**. The server
+has to answer at that name over https.
+
+Settings, all in `config/config.yaml`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `federation.mode` | `off` | Set from the Federation screen |
+| `federation.keep_remote_days` | `30` | How long unused posts from elsewhere are kept |
+| `federation.allow_private_targets` | `false` | For tests only: allows private addresses and http |
+| `social.public_pages` | `false` | Whether signed-out visitors can read public posts |
+| `social.home_instance` | empty | Which instance is public, when there are several |
+
+## What it does not do
+
+Push notifications, video conversion (videos are stored as sent, with their
+metadata), moving an account to or from another server, relays, Mastodon's admin
+API, and email.
+
+## Tested with
+
+Mastodon 4.5.3 (its official image), both ways: follows, posts with pictures,
+replies, likes, boosts, edits, deletes, direct and followers-only posts, polls,
+profile changes, unfollows and blocks. Other fediverse software is untested.
+
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `src/models/social/` | Posts, follows, timelines, and who may see what |
+| `src/routes/social/` | The Mastodon client API, OAuth, and our own screens' routes |
+| `src/federation/` | Signatures, the inbox, delivery, and fetching |
+| `src/routes/activitypub.rs` | The addresses other servers use |
+| `static/js/` | The web screens; their text is in `config/language.yaml` |
+| `config/api.md` | The reference for this app's own API |
+
+`DEVIATIONS.md` lists where the app departs from the webserver spec. Back up the
+data folder together with `config/secret.key`: neither is any use alone.

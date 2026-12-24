@@ -1,0 +1,3 @@
+# The code is spaced like f( a , b ), which rustfmt has no setting for and would
+# undo. This keeps `cargo fmt` and format-on-save from changing any file.
+disable_all_formatting = true

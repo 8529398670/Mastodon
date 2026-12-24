@@ -90,3 +90,10 @@ $RECYCLE.BIN/
 node_modules/
 test-results/
 playwright-report/
+
+# This project's own build output.
+/target
+/mastodon.exe
+/dist
+*.profraw
+*.prof

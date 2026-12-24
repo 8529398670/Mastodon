@@ -1,0 +1,10 @@
+# Written by the skill that scaffolded this app; `webserver-upgrade` reads and
+# updates it. Commit it: it is how an update knows where this app started.
+skill: rust-webserver
+commit: 341f57e3d7f07602d158224db7bda62dc43c40a4
+project_name: "Mastodon"
+slug: mastodon
+port: 29735
+features: [files, api_keys, mcp, webhooks, invite_links, passwords, two_factor, metrics, backups]
+pruned: []
+tests: false
