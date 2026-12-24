@@ -362,6 +362,7 @@ pub fn bury( tx: &Tx , id: u64 ) -> Result<()> {
 	}
 	if account.is_local() {
 		tx.delete( SOCIAL_USERS , account.user_id )?;
+		super::import::forget( tx , account.id )?;
 	} else {
 		tx.delete( SOCIAL_URIS , &account.uri )?;
 		tx.delete( SOCIAL_URIS , &account.key_id )?;

@@ -5,6 +5,7 @@
 use serde::{ Deserialize , Serialize };
 
 use crate::errors::Result;
+use crate::models::social::import::{ Outcome , Post };
 use crate::time::Time;
 
 /// What a login link may do, as typed: uses and lifetime (AUTH-15). `None`
@@ -92,6 +93,13 @@ pub struct BackupAsk {
 	pub include_key: bool,
 }
 
+#[derive( Debug , Clone , Serialize , Deserialize )]
+#[serde( deny_unknown_fields )]
+pub struct ImportAsk {
+	pub user_id: u64,
+	pub posts: Vec<Post>,
+}
+
 #[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
 pub struct InstanceRow {
 	pub iid: String,
@@ -158,6 +166,8 @@ pub trait Backend {
 	fn revoke_key( &self , key_id: &str ) -> Result<KeyRow>;
 	fn delete_key( &self , key_id: &str ) -> Result<KeyRow>;
 	fn create_invite( &self , user_id: u64 , label: &str , uses: i64 , days: i64 ) -> Result<InviteMade>;
+	/// Posts an account made on another Mastodon server.
+	fn import_posts( &self , ask: &ImportAsk ) -> Result<Vec<Outcome>>;
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone>;
 	fn restore_instance( &self , ask: &RestoreInstanceAsk ) -> Result<InstanceRestoreDone>;
 }

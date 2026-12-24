@@ -51,6 +51,25 @@ Settings, all in `config/config.yaml`:
 | `social.public_pages` | `false` | Whether signed-out visitors can read public posts |
 | `social.home_instance` | empty | Which instance is public, when there are several |
 
+## Bringing in posts from another Mastodon account
+
+`scripts/import_mastodon.py` copies an account archived with `mastodon-archive`
+or `mastodon-backup` into an account here, with its dates, pictures and who may
+see each post:
+
+```bash
+scripts/import_mastodon.py <archive.json> --instance <id> --user-id <n> --ssh <host>
+```
+
+The account needs its name on the social server first. Run the script again
+after each backup: only what is new or changed is sent. A post deleted here
+stays deleted, and one deleted over there stays here. Nobody is notified and
+nothing goes to other servers. Boosts, polls and changes to a post's pictures
+are not brought in, and a mention becomes plain text.
+
+`manage import-posts --user-id <n>` is the server's side of it. It reads one
+post a line, as Mastodon's API gives it, with each file in base64 as `data`.
+
 ## What it does not do
 
 Push notifications, video conversion (videos are stored as sent, with their

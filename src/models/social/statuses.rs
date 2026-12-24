@@ -263,6 +263,24 @@ fn build( cx: &Cx , author: &Account , draft: Draft ) -> Result<Status> {
 /// Saves a new post or boost, from here or elsewhere, and puts it everywhere
 /// it belongs.
 pub fn publish( cx: &Cx , author: &Account , status: &Status ) -> Result<()> {
+	place( cx , author , status , true )?;
+	for id in &status.mentions {
+		if let Some( person ) = accounts::get( cx.tx , *id )? {
+			notifications::tell( cx , &person , Kind::Mention , author , Some( status.id ) )?;
+		}
+	}
+	if status.visibility == Visibility::Direct {
+		notifications::converse( cx , author , status )?;
+	}
+	Ok( () )
+}
+
+/// Saves a post made long ago somewhere else, and notifies nobody.
+pub fn publish_old( cx: &Cx , author: &Account , status: &Status ) -> Result<()> {
+	place( cx , author , status , false )
+}
+
+fn place( cx: &Cx , author: &Account , status: &Status , is_news: bool ) -> Result<()> {
 	cx.tx.put( STATUSES , status.id , status )?;
 	cx.tx.put( ACCOUNT_STATUSES , pair( author.id , status.id ) , &status.reblog_of )?;
 	if !status.uri.is_empty() {
@@ -293,16 +311,7 @@ pub fn publish( cx: &Cx , author: &Account , status: &Status ) -> Result<()> {
 	{
 		cx.tx.put( SCHEDULED , pair( 0 , status.id ) , &ends_at )?;
 	}
-	timelines::spread( cx , author , status )?;
-	for id in &status.mentions {
-		if let Some( person ) = accounts::get( cx.tx , *id )? {
-			notifications::tell( cx , &person , Kind::Mention , author , Some( status.id ) )?;
-		}
-	}
-	if status.visibility == Visibility::Direct {
-		notifications::converse( cx , author , status )?;
-	}
-	Ok( () )
+	timelines::spread( cx , author , status , is_news )
 }
 
 /// A hashtag as it is kept.

@@ -41,6 +41,7 @@ pub fn run( name: &str , flags: &Flags , backend: &dyn Backend , env: &Env ) -> 
 		"revoke-key" => revoke_key( flags , backend ),
 		"delete-key" => delete_key( flags , backend ),
 		"create-invite" => create_invite( flags , backend , &address , env ),
+		"import-posts" => super::import::run( flags , backend ),
 		"backup" => backup( flags , backend ),
 		"restore-instance" => restore_instance( flags , backend , env.instance.as_deref() ),
 		other => bail!( "unknown command `{other}`" ),

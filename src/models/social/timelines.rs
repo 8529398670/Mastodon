@@ -237,9 +237,9 @@ fn public_streams( author: &Account , status: &Status ) -> Vec<Stream> {
 	streams
 }
 
-/// Puts a new post in every timeline it belongs in, and tells whoever has one
-/// open.
-pub fn spread( cx: &Cx , author: &Account , status: &Status ) -> Result<()> {
+/// Puts a post in every timeline it belongs in, and tells whoever has one
+/// open. `is_news` notifies the followers who asked to hear of new posts.
+pub fn spread( cx: &Cx , author: &Account , status: &Status , is_news: bool ) -> Result<()> {
 	let tx = cx.tx;
 	let row = entry( status );
 	let mut homes = HashSet::new();
@@ -265,7 +265,7 @@ pub fn spread( cx: &Cx , author: &Account , status: &Status ) -> Result<()> {
 		if !apart.contains( &reader ) {
 			homes.insert( reader );
 		}
-		if follow.notify && status.reblog_of.is_none() && !status.mentions.contains( &reader ) {
+		if is_news && follow.notify && status.reblog_of.is_none() && !status.mentions.contains( &reader ) {
 			notifications::tell( cx , &account , Kind::Status , author , Some( status.id ) )?;
 		}
 	}

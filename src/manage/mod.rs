@@ -9,6 +9,7 @@ mod args;
 pub mod backend;
 mod commands;
 mod direct;
+mod import;
 mod logs;
 mod paths;
 pub mod served;
@@ -146,6 +147,12 @@ const SPECS: &[ Spec ] = &[
 	Spec {
 		name: "create-invite",
 		flags: &[ value( "user-id" ) , value( "label" ) , value( "uses" ) , value( "days" ) ],
+		tier: Tier::Accounts,
+		scoped: Scoped::Any,
+	},
+	Spec {
+		name: "import-posts",
+		flags: &[ value( "user-id" ) , value( "from" ) ],
 		tier: Tier::Accounts,
 		scoped: Scoped::Any,
 	},

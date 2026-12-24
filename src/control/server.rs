@@ -78,10 +78,10 @@ pub async fn start( layout: &Layout , wanted: bool , handler: Handler ) -> Resul
 	}
 }
 
-/// A call's time allowance: the long ones are the backup and the restore.
+/// A call's time allowance: the long ones are the backup, the restore and an import.
 fn allowance( request: &Request ) -> Duration {
 	match request.path.as_str() {
-		"/v1/backup" | "/v1/instances/restore" => LONG_CALL,
+		"/v1/backup" | "/v1/instances/restore" | super::http::IMPORT => LONG_CALL,
 		_ => CALL,
 	}
 }

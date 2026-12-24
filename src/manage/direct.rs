@@ -20,8 +20,9 @@ use crate::models::users::NewUser;
 use crate::models::{ By , Kind , Role , User , api_keys , owner , users };
 use std::path::Path;
 
-use super::backend::InviteMade;
+use super::backend::{ ImportAsk , InviteMade };
 use crate::models::invite_links::{ self , NewInviteLink };
+use crate::models::social::import;
 use crate::models::two_factor;
 
 /// The databases of one deployment, and which instance an operation acts on.
@@ -391,6 +392,17 @@ impl Backend for Direct<'_> {
 			expires_at: created.link.expires_at,
 			credential: shown( &scope , &created.credential ),
 		} )
+	}
+
+	fn import_posts( &self , ask: &ImportAsk ) -> Result<Vec<import::Outcome>> {
+		let scope = self.enter()?;
+		scope.store.read( |tx| users::get( tx , ask.user_id )?.ok_or_else( || no_user( ask.user_id ).into() ) )?;
+		let limits = import::Limits {
+			image: self.config.social.max_image_bytes.max( 0 ) as u64,
+			video: self.config.social.max_video_bytes.max( 0 ) as u64,
+			quota: self.config.files.quota_bytes_per_user.max( 0 ) as u64,
+		};
+		import::run( &scope.store , &crate::social::dirs( &scope ) , limits , ask.user_id , &ask.posts )
 	}
 
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone> {

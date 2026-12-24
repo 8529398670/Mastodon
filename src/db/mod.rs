@@ -139,6 +139,8 @@ pub const REPORTS: Bucket = Bucket( "reports" );
 pub const IDEMPOTENCY: Bucket = Bucket( "idempotency" );
 /// Account + scheduled post.
 pub const SCHEDULED: Bucket = Bucket( "scheduled" );
+/// Account id and the id a post had elsewhere: the post it became here.
+pub const IMPORTED: Bucket = Bucket( "imported" );
 pub const OAUTH_APPS: Bucket = Bucket( "oauth_apps" );
 pub const OAUTH_CODES: Bucket = Bucket( "oauth_codes" );
 pub const OAUTH_TOKENS: Bucket = Bucket( "oauth_tokens" );
@@ -207,6 +209,7 @@ pub const BUCKETS: &[ Bucket ] = &[
 	REPORTS,
 	IDEMPOTENCY,
 	SCHEDULED,
+	IMPORTED,
 	OAUTH_APPS,
 	OAUTH_CODES,
 	OAUTH_TOKENS,

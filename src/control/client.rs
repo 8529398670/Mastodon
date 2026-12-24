@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 
 use crate::errors::Result;
 use crate::manage::backend::*;
+use crate::models::social::import::Outcome;
 
 /// Asking a live server to do it.
 pub struct Client {
@@ -238,6 +239,10 @@ impl Backend for Client {
 
 	fn create_invite( &self , user_id: u64 , label: &str , uses: i64 , days: i64 ) -> Result<InviteMade> {
 		self.post( "/v1/invite-links" , &ask::Invite { user_id , label , uses , days } )
+	}
+
+	fn import_posts( &self , ask: &ImportAsk ) -> Result<Vec<Outcome>> {
+		self.call( "POST" , super::http::IMPORT , Some( ask ) , true )
 	}
 
 	fn backup( &self , ask: &BackupAsk ) -> Result<BackupDone> {

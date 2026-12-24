@@ -52,3 +52,10 @@ that skill. These are the ones this app adds. Rule numbers are those of
 
 - `server.rate_limit_max` is 300 and not 120: a timeline with pictures is many
   requests.
+
+## One larger request on the control socket
+
+- **Rule:** CLI-20 (a request body is at most 64 KiB).
+- **What we do:** `POST /v1/posts/import` takes up to 96 MiB, because posts
+  arrive with their pictures. It has the time allowance of a backup.
+- **Where:** `src/control/http.rs`

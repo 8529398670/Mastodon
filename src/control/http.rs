@@ -10,6 +10,9 @@ use tokio::io::{ AsyncRead , AsyncReadExt , AsyncWrite , AsyncWriteExt };
 
 /// Largest request body (CLI-20).
 pub const MAX_BODY: usize = 64 * 1024;
+/// Brings in posts with their pictures, so it alone may be larger.
+pub const IMPORT: &str = "/v1/posts/import";
+pub const MAX_IMPORT: usize = 96 * 1024 * 1024;
 /// How long the server waits for a request to arrive (CLI-20).
 pub const READ_PATIENCE: Duration = Duration::from_secs( 5 );
 /// Names the database an operation acts on: an instance id, `c`, or nothing.
@@ -108,7 +111,8 @@ pub async fn read_request( mut stream: impl AsyncRead + Unpin ) -> Result<Reques
 		.map_err( |_| rejected( 400 , "the request head is not text" ) )?;
 	let parsed = parse_head( head )?;
 	let mut body = buffer[ head_end + 4.. ].to_vec();
-	if parsed.length > MAX_BODY {
+	let most = if parsed.path == IMPORT { MAX_IMPORT } else { MAX_BODY };
+	if parsed.length > most {
 		return Err( rejected( 413 , "request body too large" ) );
 	}
 	if body.len() > parsed.length {
@@ -304,6 +308,8 @@ mod tests {
 		let refused = read( head.as_bytes() ).await.unwrap_err();
 		assert_eq!( refused.status , 413 );
 		let exactly = format!( "POST /v1/x HTTP/1.1\r\nContent-Length: {MAX_BODY}\r\n\r\n" );
+		let import = format!( "POST {IMPORT} HTTP/1.1\r\nContent-Length: {}\r\n\r\n" , MAX_IMPORT + 1 );
+		assert_eq!( read( import.as_bytes() ).await.unwrap_err().status , 413 );
 		// Declared right, but the bytes never come.
 		assert_eq!( read( exactly.as_bytes() ).await.unwrap_err().status , 400 );
 	}
