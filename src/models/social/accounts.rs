@@ -61,6 +61,8 @@ pub struct Account {
 	pub default_visibility: super::Visibility,
 	pub default_sensitive: bool,
 	pub default_language: String,
+	/// They asked for the B91 icon on the new post form.
+	pub b91_button: bool,
 
 	// Someone on another server.
 	pub uri: String,
@@ -260,6 +262,7 @@ pub struct Changes {
 	pub default_visibility: Option<super::Visibility>,
 	pub default_sensitive: Option<bool>,
 	pub default_language: Option<String>,
+	pub b91_button: Option<bool>,
 }
 
 pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
@@ -320,6 +323,7 @@ pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
 		account.hidden_from_search = changes.indexable.map_or( account.hidden_from_search , |on| !on );
 		account.default_visibility = changes.default_visibility.unwrap_or( account.default_visibility );
 		account.default_sensitive = changes.default_sensitive.unwrap_or( account.default_sensitive );
+		account.b91_button = changes.b91_button.unwrap_or( account.b91_button );
 		Ok( () )
 	} )?;
 	for media in dropped {

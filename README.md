@@ -24,6 +24,14 @@ need https, so they cannot use a plain `http://` address. Signing in there takes
 password, set on the Account screen, or a pasted login link. Apps update while
 they are open; there are no push notifications.
 
+## Base91 posts
+
+Anyone can switch on a B91 icon on their new post form under **Edit
+profile**. While it is on, the words of a post are encoded with Base91 and
+then Base64 in the browser before they are sent, as `mastodon-post` in
+Base91EncoderDecoder does. The character count is that of the encoded text.
+Content warnings, polls and replies are not encoded.
+
 ## Federation
 
 Off by default. While it is off every federation address answers 404, nothing is

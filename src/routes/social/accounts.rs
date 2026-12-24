@@ -96,6 +96,7 @@ fn update_credentials( c: &Ctx , p: Params ) -> Result<Value> {
 		default_visibility: source.filled( "privacy" ).and_then( |text| Visibility::parse( &text ) ),
 		default_sensitive: source.flag( "sensitive" ),
 		default_language: source.text( "language" ),
+		b91_button: source.flag( "b91_button" ),
 	};
 	write( c , |cx| {
 		let account = accounts::change( cx , own , changes )?;

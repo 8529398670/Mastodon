@@ -16,7 +16,7 @@ const Composer = {
 		const editing = options.editing;
 		const replyTo = options.replyTo;
 		const id = "compose-" + Math.random().toString( 36 ).slice( 2 );
-		const state = { files: editing ? editing.media_attachments.slice() : [] , poll: false , waiting: 0 };
+		const state = { files: editing ? editing.media_attachments.slice() : [] , poll: false , waiting: 0 , b91: false };
 
 		const text = Dom.el( "textarea" , { class: "form-control" , attrs: { id: id , rows: "3" , placeholder: SocialApi.text( replyTo ? "reply_placeholder" : "compose_placeholder" ) } } );
 		text.value = editing ? editing.text : replyTo ? this.opening( replyTo ) : "";
@@ -31,8 +31,9 @@ const Composer = {
 		const picker = Dom.el( "input" , { attrs: { type: "file" , accept: this.kinds , multiple: "" , "aria-label": SocialApi.text( "add_files" ) } } );
 		picker.hidden = true;
 
+		const words = () => state.b91 ? Base91.post( text.value.trim() ) : text.value;
 		const count = () => {
-			const remains = Social.profile.max_characters - this.length( text.value ) - Array.from( warning.value ).length;
+			const remains = Social.profile.max_characters - this.length( words() ) - Array.from( warning.value ).length;
 			left.textContent = String( remains );
 			left.classList.toggle( "text-danger" , remains < 0 );
 		};
@@ -79,6 +80,18 @@ const Composer = {
 			} ),
 		];
 		if ( !editing ) tools.push( tool( "bar-chart" , "add_poll" , () => { poll.element.hidden = !poll.element.hidden; } ) );
+		// Not on a reply: encoding would hide the names it is addressed to.
+		if ( !editing && !replyTo && Social.me.source && Social.me.source.b91_button ) {
+			const b91 = tool( "file-binary" , "b91_label" , () => {
+				state.b91 = !state.b91;
+				b91.setAttribute( "aria-pressed" , String( state.b91 ) );
+				b91.classList.toggle( "post-action-on" , state.b91 );
+				b91.replaceChildren( SocialApi.icon( state.b91 ? "file-binary-fill" : "file-binary" ) );
+				count();
+			} );
+			b91.setAttribute( "aria-pressed" , "false" );
+			tools.push( b91 );
+		}
 		if ( !editing ) tools.push( visibility );
 
 		const ends = [ left ];
@@ -95,7 +108,7 @@ const Composer = {
 			event.preventDefault();
 			if ( state.waiting > 0 ) return;
 			const sent = {
-				status: text.value,
+				status: words(),
 				spoiler_text: warning.value.trim(),
 				sensitive: warning.value.trim() !== "" || Boolean( editing && editing.sensitive ),
 				media_ids: state.files.map( ( file ) => file.id ),

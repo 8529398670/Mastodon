@@ -236,6 +236,7 @@ const People = {
 			{ name: "indexable" , label: SocialApi.text( "profile_indexable" ) , type: "checkbox" , value: me.indexable , help: SocialApi.text( "profile_indexable_help" ) },
 			{ name: "bot" , label: SocialApi.text( "profile_bot" ) , type: "checkbox" , value: me.bot },
 			{ name: "privacy" , label: SocialApi.text( "profile_privacy" ) , type: "select" , value: own.privacy , options: [ "public" , "unlisted" , "private" ].map( ( value ) => ( { value: value , label: SocialApi.text( "visibility_" + value ) } ) ) },
+			{ name: "b91_button" , label: SocialApi.text( "profile_b91" ) , type: "checkbox" , value: own.b91_button , help: SocialApi.text( "profile_b91_help" ) },
 		];
 		[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
 			const field = own.fields[ index ] || { name: "" , value: "" };
@@ -249,6 +250,7 @@ const People = {
 				const form = new FormData();
 				[ "display_name" , "note" , "locked" , "discoverable" , "indexable" , "bot" ].forEach( ( name ) => form.append( name , values[ name ] ) );
 				form.append( "source[privacy]" , values.privacy );
+				form.append( "source[b91_button]" , values.b91_button );
 				[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
 					form.append( "fields_attributes[" + index + "][name]" , values[ "label" + index ] );
 					form.append( "fields_attributes[" + index + "][value]" , values[ "content" + index ] );

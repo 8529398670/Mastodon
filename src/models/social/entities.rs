@@ -174,6 +174,7 @@ impl<'a> Render<'a> {
 			"discoverable": account.discoverable,
 			"hide_collections": false,
 			"indexable": !account.hidden_from_search,
+			"b91_button": account.b91_button,
 		} );
 		let ( role , name ) = if is_moderator { ( "3" , "Admin" ) } else { ( "-99" , "" ) };
 		out[ "role" ] = json!( {
