@@ -49,7 +49,24 @@ Settings, all in `config/config.yaml`:
 | `federation.keep_remote_days` | `30` | How long unused posts from elsewhere are kept |
 | `federation.allow_private_targets` | `false` | For tests only: allows private addresses and http |
 | `social.public_pages` | `false` | Whether signed-out visitors can read public posts |
-| `social.home_instance` | empty | Which instance is public, when there are several |
+| `social.home_instance` | empty | Which instance answers at an address that is no instance's own, when there are several |
+
+## Several instances, each with its own address
+
+Phone apps and other servers know only an address, so each instance can have
+one of its own: **Instances > Address**, or
+
+```bash
+server manage --instance <id> set-address --address family.example.com
+```
+
+(`--clear` takes it away.) An app given that address sees that instance alone,
+as if it were a server of its own. The name must also lead to this server: with
+a Cloudflare tunnel, add it as another public hostname with the same service.
+Web pages work at every address, whichever instance someone is signed in to.
+
+Each instance has its own choice on the Federation screen, and its address is
+its name there. Once it has federated, that address cannot be changed.
 
 ## Bringing in posts from another Mastodon account
 

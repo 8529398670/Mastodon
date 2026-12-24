@@ -255,6 +255,7 @@ const Api = {
 	},
 	instancePath( iid , verb )   { return "/api/owner/instances/" + encodeURIComponent( iid ) + "/" + verb; },
 	renameInstance( iid , name ) { return this.post( this.instancePath( iid , "rename" ) , { name: name } ); },
+	setInstanceAddress( iid , address ) { return this.post( this.instancePath( iid , "address" ) , { address: address } ); },
 	setInstanceLimits( iid , limits ) { return this.post( this.instancePath( iid , "limits" ) , limits ); },
 	setInstanceOverrides( iid , overrides ) { return this.post( this.instancePath( iid , "auth-overrides" ) , overrides ); },
 	instanceAccounts( iid )      { return this.request( this.instancePath( iid , "accounts" ) ); },

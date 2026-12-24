@@ -83,6 +83,12 @@ const SPECS: &[ Spec ] = &[
 		scoped: Scoped::Any,
 	},
 	Spec { name: "list-instances" , flags: &[] , tier: Tier::Accounts , scoped: Scoped::Control },
+	Spec {
+		name: "set-address",
+		flags: &[ value( "address" ) , switch( "clear" ) ],
+		tier: Tier::Accounts,
+		scoped: Scoped::Any,
+	},
 	Spec { name: "list-users" , flags: &[] , tier: Tier::Accounts , scoped: Scoped::Any },
 	Spec {
 		name: "set-disabled",

@@ -457,6 +457,38 @@ fn rename_instance( c: &Ctx , input: RenameInstanceIn ) -> Result<RenameInstance
 }
 
 #[schema]
+pub struct SetInstanceAddressIn {
+	/// The instance's id.
+	#[field( path , pattern = r"^[A-Za-z0-9_-]{12}$" )]
+	pub iid: String,
+	/// A host name alone, like family.example.com. Empty takes it away.
+	#[field( max_length = 253 )]
+	pub address: String,
+}
+
+#[schema]
+pub struct SetInstanceAddressOut {
+	pub address: String,
+}
+
+/// Phone apps and other servers name no instance: they reach the one whose address they were
+/// given. The name also has to lead to this server, which is set up outside it.
+#[route(
+	"POST /api/owner/instances/{iid}/address",
+	summary = "Give an instance its own address",
+	tag = "Instances",
+	access = SESSION_ONLY,
+	role = OWNER,
+	errors = [ 409 , 410 ],
+	guards = [ guards::in_control ],
+)]
+fn set_instance_address( c: &Ctx , input: SetInstanceAddressIn ) -> Result<SetInstanceAddressOut> {
+	let row = operations::set_address( &c.app.instances , &input.iid , &input.address )?;
+	c.audit( Kind::Admin , "instance address set" , json!( { "instance": input.iid , "address": row.address } ) );
+	Ok( SetInstanceAddressOut { address: row.address } )
+}
+
+#[schema]
 pub struct RestoreInstanceIn {
 	/// The instance's id.
 	#[field( path , pattern = r"^[A-Za-z0-9_-]{12}$" )]
@@ -568,6 +600,7 @@ fn wire( app: &App , row: &instances::Instance ) -> Result<Instance> {
 		None
 	};
 	Ok( Instance {
+		address: row.address.clone(),
 		accounts,
 		archived_at: row.archived_at,
 		auth_overrides: InstanceAuthOverrides {

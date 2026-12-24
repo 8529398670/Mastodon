@@ -75,7 +75,8 @@ const Instances = {
 			Dom.el( "td" , { children: [
 				Dom.el( "div" , { text: instance.name } ),
 				Dom.el( "div" , { class: "small text-body-secondary font-monospace" , text: instance.iid } ),
-			] } ),
+				instance.address ? Dom.el( "div" , { class: "small text-break" , text: instance.address } ) : null,
+			].filter( Boolean ) } ),
 			Dom.el( "td" , { children: [ this.status( instance ) ] } ),
 			Dom.el( "td" , { text: instance.accounts === null ? "" : String( instance.accounts ) } ),
 			Dom.el( "td" , { class: "text-nowrap" , text: bytes.has( instance.iid ) ? Dom.size( bytes.get( instance.iid ) ) : "" } ),
@@ -109,6 +110,7 @@ const Instances = {
 			active ? this.button( "instances.enter_button" , () => this.handOff( Api.enterInstance( instance.iid ) ) ) : null,
 			active ? this.button( "instances.admins_button" , () => this.onAdmins( instance ) ) : null,
 			this.button( "instances.rename_button" , () => this.onRename( instance ) ),
+			active ? this.button( "instances.address_button" , () => this.onAddress( instance ) ) : null,
 			this.button( "instances.limits_button" , () => this.onLimits( instance ) ),
 			this.button( "instances.sign_in_button" , () => this.onOverrides( instance ) ),
 			this.button( "instances.export_button" , () => this.onExport( instance ) ),
@@ -140,6 +142,17 @@ const Instances = {
 			title: I18n.get( "instances.rename_heading" ),
 			fields: [ { name: "name" , label: I18n.get( "instances.name_label" ) , value: instance.name , required: true , maxLength: 80 } ],
 			save: ( values ) => Api.renameInstance( instance.iid , values.name.trim() ),
+		} );
+		if ( saved ) await this.refresh();
+	},
+
+	// Where phone apps and other servers find it. The name has to lead here
+	// too, which nothing on this screen can do.
+	async onAddress( instance ) {
+		const saved = await Dom.form( {
+			title: I18n.get( "instances.address_heading" ).replace( "{name}" , () => instance.name ),
+			fields: [ { name: "address" , label: I18n.get( "instances.address_label" ) , value: instance.address , placeholder: I18n.get( "instances.address_placeholder" ) , maxLength: 253 , help: I18n.get( "instances.address_help" ) } ],
+			save: ( values ) => Api.setInstanceAddress( instance.iid , values.address.trim() ),
 		} );
 		if ( saved ) await this.refresh();
 	},

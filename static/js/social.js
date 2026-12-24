@@ -555,9 +555,9 @@ const Social = {
 
 	async connectedApps() {
 		const holder = Dom.get( "connected-apps" );
-		const { apps } = await SocialApi.get( "/api/social/apps" );
+		const { address , apps } = await SocialApi.get( "/api/social/apps" );
 		Dom.show( Dom.get( "connected-apps-panel" ) , true );
-		Dom.text( Dom.get( "connected-apps-server" ) , SocialApi.text( "apps_server" , { address: window.location.host } ) );
+		Dom.text( Dom.get( "connected-apps-server" ) , address ? SocialApi.text( "apps_server" , { address } ) : SocialApi.text( "apps_nowhere" ) );
 		if ( apps.length === 0 ) {
 			holder.replaceChildren( this.empty( "apps" ) );
 			return;

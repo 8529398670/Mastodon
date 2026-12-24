@@ -478,6 +478,10 @@
               "null"
             ]
           },
+          "address": {
+            "description": "The host name where phone apps and other servers find this instance, or empty.",
+            "type": "string"
+          },
           "archived_at": {
             "format": "date-time",
             "type": [
@@ -540,6 +544,7 @@
         },
         "required": [
           "accounts",
+          "address",
           "archived_at",
           "auth_overrides",
           "created_at",
@@ -13807,6 +13812,16 @@
     "/api/owner/federation": {
       "get": {
         "operationId": "get_api_owner_federation",
+        "parameters": [
+          {
+            "description": "Which instance, when there are several.",
+            "in": "query",
+            "name": "instance",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13818,8 +13833,36 @@
                       "type": "string"
                     },
                     "has_home": {
-                      "description": "There is one instance that apps and other servers reach.",
+                      "description": "There is an instance that other servers could reach.",
                       "type": "boolean"
+                    },
+                    "instance": {
+                      "description": "The instance all of this is about, or empty.",
+                      "type": "string"
+                    },
+                    "instances": {
+                      "description": "The ones that can be chosen. Empty inside an instance.",
+                      "items": {
+                        "properties": {
+                          "address": {
+                            "description": "Its own address, or empty for the one at every other address.",
+                            "type": "string"
+                          },
+                          "iid": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address",
+                          "iid",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "locked": {
                       "description": "The name was used, and cannot be changed any more.",
@@ -13900,6 +13943,8 @@
                   "required": [
                     "domain",
                     "has_home",
+                    "instance",
+                    "instances",
                     "locked",
                     "mode",
                     "servers"
@@ -13909,6 +13954,9 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
           },
           "404": {
             "$ref": "#/components/responses/E404"
@@ -13953,6 +14001,10 @@
                     "description": "Needed the first time: the name to be known by from then on.",
                     "type": "string"
                   },
+                  "instance": {
+                    "description": "Which instance, when there are several.",
+                    "type": "string"
+                  },
                   "mode": {
                     "enum": [
                       "off",
@@ -13982,8 +14034,36 @@
                       "type": "string"
                     },
                     "has_home": {
-                      "description": "There is one instance that apps and other servers reach.",
+                      "description": "There is an instance that other servers could reach.",
                       "type": "boolean"
+                    },
+                    "instance": {
+                      "description": "The instance all of this is about, or empty.",
+                      "type": "string"
+                    },
+                    "instances": {
+                      "description": "The ones that can be chosen. Empty inside an instance.",
+                      "items": {
+                        "properties": {
+                          "address": {
+                            "description": "Its own address, or empty for the one at every other address.",
+                            "type": "string"
+                          },
+                          "iid": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address",
+                          "iid",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "locked": {
                       "description": "The name was used, and cannot be changed any more.",
@@ -14064,6 +14144,8 @@
                   "required": [
                     "domain",
                     "has_home",
+                    "instance",
+                    "instances",
                     "locked",
                     "mode",
                     "servers"
@@ -14121,6 +14203,10 @@
                   "domain": {
                     "type": "string"
                   },
+                  "instance": {
+                    "description": "Which instance, when there are several.",
+                    "type": "string"
+                  },
                   "note": {
                     "type": "string"
                   },
@@ -14154,8 +14240,36 @@
                       "type": "string"
                     },
                     "has_home": {
-                      "description": "There is one instance that apps and other servers reach.",
+                      "description": "There is an instance that other servers could reach.",
                       "type": "boolean"
+                    },
+                    "instance": {
+                      "description": "The instance all of this is about, or empty.",
+                      "type": "string"
+                    },
+                    "instances": {
+                      "description": "The ones that can be chosen. Empty inside an instance.",
+                      "items": {
+                        "properties": {
+                          "address": {
+                            "description": "Its own address, or empty for the one at every other address.",
+                            "type": "string"
+                          },
+                          "iid": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address",
+                          "iid",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "locked": {
                       "description": "The name was used, and cannot be changed any more.",
@@ -14236,6 +14350,8 @@
                   "required": [
                     "domain",
                     "has_home",
+                    "instance",
+                    "instances",
                     "locked",
                     "mode",
                     "servers"
@@ -14292,6 +14408,10 @@
                   },
                   "domain": {
                     "type": "string"
+                  },
+                  "instance": {
+                    "description": "Which instance, when there are several.",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -14314,8 +14434,36 @@
                       "type": "string"
                     },
                     "has_home": {
-                      "description": "There is one instance that apps and other servers reach.",
+                      "description": "There is an instance that other servers could reach.",
                       "type": "boolean"
+                    },
+                    "instance": {
+                      "description": "The instance all of this is about, or empty.",
+                      "type": "string"
+                    },
+                    "instances": {
+                      "description": "The ones that can be chosen. Empty inside an instance.",
+                      "items": {
+                        "properties": {
+                          "address": {
+                            "description": "Its own address, or empty for the one at every other address.",
+                            "type": "string"
+                          },
+                          "iid": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "address",
+                          "iid",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "locked": {
                       "description": "The name was used, and cannot be changed any more.",
@@ -14396,6 +14544,8 @@
                   "required": [
                     "domain",
                     "has_home",
+                    "instance",
+                    "instances",
                     "locked",
                     "mode",
                     "servers"
@@ -14765,6 +14915,100 @@
           }
         ],
         "summary": "An instance's accounts",
+        "tags": [
+          "Instances"
+        ],
+        "x-required-role": "owner"
+      }
+    },
+    "/api/owner/instances/{iid}/address": {
+      "post": {
+        "description": "Phone apps and other servers name no instance: they reach the one whose address they were given. The name also has to lead to this server, which is set up outside it.",
+        "operationId": "post_api_owner_instances_iid_address",
+        "parameters": [
+          {
+            "description": "The instance's id.",
+            "in": "path",
+            "name": "iid",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "address": {
+                    "description": "A host name alone, like family.example.com. Empty takes it away.",
+                    "maxLength": 253,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "address"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Give an instance its own address",
         "tags": [
           "Instances"
         ],
@@ -18183,6 +18427,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "address": {
+                      "description": "What to give an app that asks for a server, or empty if apps reach this instance nowhere.",
+                      "type": "string"
+                    },
                     "apps": {
                       "items": {
                         "properties": {
@@ -18232,6 +18480,7 @@
                     }
                   },
                   "required": [
+                    "address",
                     "apps"
                   ],
                   "type": "object"
@@ -18438,6 +18687,9 @@
           "403": {
             "$ref": "#/components/responses/E403"
           },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
           "429": {
             "$ref": "#/components/responses/E429"
           },
@@ -18537,6 +18789,9 @@
           },
           "403": {
             "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
           },
           "429": {
             "$ref": "#/components/responses/E429"

@@ -33,6 +33,13 @@ pub struct DisabledBody {
 	pub disabled: bool,
 }
 
+/// `POST /v1/instances/address`.
+#[derive( Debug , Deserialize )]
+#[serde( deny_unknown_fields )]
+pub struct AddressBody {
+	pub address: String,
+}
+
 /// `POST /v1/owner`.
 #[derive( Debug , Deserialize )]
 #[serde( deny_unknown_fields )]
@@ -73,6 +80,7 @@ pub struct InviteBody {
 enum Op<'a> {
 	Health,
 	Instances,
+	Address,
 	Users,
 	NewUser,
 	Login( u64 ),
@@ -98,6 +106,7 @@ fn route<'a>( method: &str , segments: &[ &'a str ] ) -> Result<Op<'a> , Reply> 
 	let ( op , takes ) = match segments {
 		[ "v1" , "health" ] => ( Op::Health , "GET" ),
 		[ "v1" , "instances" ] => ( Op::Instances , "GET" ),
+		[ "v1" , "instances" , "address" ] => ( Op::Address , "POST" ),
 		[ "v1" , "users" ] if method == "GET" => ( Op::Users , "GET" ),
 		[ "v1" , "users" ] => ( Op::NewUser , "POST" ),
 		[ "v1" , "users" , id , action ] => {
@@ -180,6 +189,7 @@ pub fn dispatch( backend: &dyn Backend , request: &Request ) -> Reply {
 		} ),
 		Op::RevokeKey( id ) => with::<Empty>( body , |_| answer( backend.revoke_key( id ) ) ),
 		Op::DeleteKey( id ) => with::<Empty>( body , |_| answer( backend.delete_key( id ) ) ),
+		Op::Address => with::<AddressBody>( body , |new| answer( backend.set_address( &new.address ) ) ),
 		Op::NewInvite => with::<InviteBody>( body , |new| {
 			answer( backend.create_invite( new.user_id , &new.label , new.uses , new.days ) )
 		} ),

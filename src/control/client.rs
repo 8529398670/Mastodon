@@ -169,6 +169,10 @@ impl Backend for Client {
 		self.get( "/v1/instances" )
 	}
 
+	fn set_address( &self , address: &str ) -> Result<InstanceRow> {
+		self.post( "/v1/instances/address" , &serde_json::json!( { "address": address } ) )
+	}
+
 	fn users( &self ) -> Result<Vec<UserRow>> {
 		self.get( "/v1/users" )
 	}

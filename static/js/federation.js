@@ -19,6 +19,9 @@ const Federation = {
 			await this.save();
 		} );
 		Dom.get( "federation-modes" ).addEventListener( "change" , () => this.showDomain() );
+		Dom.get( "federation-instance" ).addEventListener( "change" , ( event ) => {
+			this.refresh( event.target.value ).catch( ( error ) => App.showError( Dom.worded( error ) ) );
+		} );
 		Dom.onPress( Dom.get( "federation-add" ) , () => this.edit() );
 		window.addEventListener( "nav" , ( event ) => {
 			if ( event.detail.screen === "federation" ) this.refresh().catch( ( error ) => App.showError( Dom.worded( error ) ) );
@@ -30,12 +33,12 @@ const Federation = {
 	},
 
 	async send( path , body ) {
-		this.state = await Api.post( "/api/owner/federation" + path , body );
+		this.state = await Api.post( "/api/owner/federation" + path , Object.assign( { instance: this.state.instance } , body ) );
 		this.draw();
 	},
 
-	async refresh() {
-		this.state = await SocialApi.get( "/api/owner/federation" );
+	async refresh( instance ) {
+		this.state = await SocialApi.get( "/api/owner/federation" , instance ? { instance } : {} );
 		this.draw();
 	},
 
@@ -48,7 +51,10 @@ const Federation = {
 	},
 
 	draw() {
-		const { mode , domain , locked , has_home: hasHome , servers } = this.state;
+		const { mode , domain , locked , has_home: hasHome , servers , instance , instances } = this.state;
+		Dom.get( "federation-instance" ).replaceChildren( ...instances.map( ( row ) => Dom.el( "option" , { attrs: { value: row.iid } , text: row.address ? row.name + " (" + row.address + ")" : row.name } ) ) );
+		Dom.get( "federation-instance" ).value = instance;
+		Dom.show( Dom.get( "federation-instance-row" ) , instances.length > 1 );
 		Dom.show( Dom.get( "federation-no-home" ) , !hasHome );
 		Dom.get( "federation-save" ).disabled = !hasHome;
 		Dom.get( "federation-add" ).disabled = !hasHome;

@@ -960,6 +960,11 @@ instances:
   admins_help: "Ticked accounts manage everyone in this instance. Unticking one makes it an admin."
   rename_button: "Rename"
   rename_heading: "Rename instance"
+  address_button: "Address"
+  address_heading: "Address for {name}"
+  address_label: "Its own address"
+  address_placeholder: "family.example.com"
+  address_help: "What people type into a phone app to reach this instance. The name also has to lead to this server, for example as a hostname on its tunnel. Leave it empty for none."
   limits_button: "Limits"
   limits_heading: "Limits for {name}"
   max_accounts_label: "Most accounts"
@@ -1134,7 +1139,10 @@ errors:
   # The Federation screen.
   bad_domain: "Enter a server's name alone, like social.example.com."
   own_domain: "That is this server."
-  no_home_instance: "Choose the instance other servers reach first."
+  no_home_instance: "Give the instance an address on the Instances screen first."
+  not_its_address: "Use this instance's own address, from the Instances screen."
+  address_taken: "Another instance has that address."
+  address_locked: "This address cannot be changed: other servers know the people here by it."
   domain_locked: "This server's name cannot be changed once federation has been on."
   use_federation_screen: "Switch federation on from the Federation screen."
   delivery_not_failed: "That delivery has not failed, so there is nothing to resend."
@@ -1191,7 +1199,7 @@ welcome:
 # Where a phone app sends someone to sign in.
 authorize:
   sign_in_heading: "Sign in to continue"
-  sign_in_body: "An app wants to use your account here. Paste a login link, or sign in below if you have a password. You will come straight back to the app."
+  sign_in_body: "An app wants to use your account here. Paste a login link, or sign in with your password if you have one. You will come straight back to the app."
   link_label: "Login link"
   link_button: "Continue"
   bad_link: "That is not a login link. It looks like https://…/login/…"
@@ -1216,7 +1224,8 @@ moderation:
 # The owner's Federation screen.
 federation:
   description: "Whether people here can follow, and be followed by, people on other Mastodon servers."
-  no_home: "There is more than one instance, and none is chosen as the one other servers reach. Set social.home_instance in Settings first."
+  no_home: "Other servers cannot reach an instance that has no address. Give it one on the Instances screen first."
+  instance_label: "Instance"
   mode_heading: "Talk to other servers"
   mode_off: "Off"
   mode_off_help: "This server is on its own. Nothing is sent, and other servers find nothing here."
@@ -1463,5 +1472,6 @@ social:
   apps_heading: "Connected apps"
   apps_about: "Apps made for Mastodon can use this account. When an app asks for a server, give it this address:"
   apps_server: "{address}"
+  apps_nowhere: "None yet. The server's owner can give this instance an address."
   app_used: "Last used"
   app_sign_out: "Sign out"

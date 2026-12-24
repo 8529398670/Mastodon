@@ -143,6 +143,8 @@ pub struct InstanceLimits {
 
 #[schema( name = "Instance" )]
 pub struct Instance {
+	/// The host name where phone apps and other servers find this instance, or empty.
+	pub address: String,
 	/// Accounts in the instance, its owner seat left out. null when it is not active.
 	pub accounts: Option<u64>,
 	pub archived_at: Option<Time>,

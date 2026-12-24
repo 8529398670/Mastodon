@@ -31,8 +31,8 @@ use crate::time::Time;
 pub use accounts::Account;
 pub use statuses::{ Status , Visibility };
 
-/// Whether this server talks to others.
-#[derive( Debug , Clone , Copy , PartialEq , Eq , Default )]
+/// Whether this server talks to others, the least first.
+#[derive( Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Default )]
 pub enum Mode {
 	#[default]
 	Off,
@@ -46,6 +46,14 @@ impl Mode {
 			"allowlist" => Mode::Allowlist,
 			"open" => Mode::Open,
 			_ => Mode::Off,
+		}
+	}
+
+	pub fn as_str( self ) -> &'static str {
+		match self {
+			Mode::Off => "off",
+			Mode::Allowlist => "allowlist",
+			Mode::Open => "open",
 		}
 	}
 }

@@ -352,10 +352,11 @@ files:
 
 # The social server: posts, follows and the API that Mastodon apps speak.
 social:
-  # The instance that Mastodon apps and other servers reach. They name no
-  # instance, so it is chosen here: empty means the only one, and with several
-  # and none chosen those addresses answer 404. An instance id, as shown on
-  # the Instances screen. [live]
+  # Mastodon apps and other servers name no instance: they reach the one that
+  # has the address they were given (Address on the Instances screen). This is
+  # the instance of every address that is no instance's own. Empty means the
+  # only one, and with several and none chosen those addresses answer 404. An
+  # instance id, as shown on the Instances screen. [live]
   home_instance: ""
 
   # Lets someone who is not signed in open the public posts and profiles.
@@ -378,7 +379,8 @@ social:
 federation:
   # off, allowlist (only the servers named on the Federation screen) or open
   # (every server except the ones blocked there). It cannot be switched on
-  # before domain is set. [live]
+  # before domain is set. With several instances this is the most any of them
+  # may do: each one's own choice is on the Federation screen. [live]
   mode: "off"
 
   # The part after the @ in everyone's address, e.g. social.example.com. It

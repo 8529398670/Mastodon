@@ -3440,14 +3440,25 @@ Whether this server talks to others, and to which
 |  |  |
 |---|---|
 | Who may call | browser session only, the owner |
-| Errors | 404, 429, 503 |
+| Errors | 400, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `instance` | query | string | no |  | Which instance, when there are several. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `domain` | string | yes |  | The name other servers know this one by. Empty until one is chosen. |
-| `has_home` | boolean | yes |  | There is one instance that apps and other servers reach. |
+| `has_home` | boolean | yes |  | There is an instance that other servers could reach. |
+| `instance` | string | yes |  | The instance all of this is about, or empty. |
+| `instances` | array of object | yes |  | The ones that can be chosen. Empty inside an instance. |
+| `instances[].address` | string | yes |  | Its own address, or empty for the one at every other address. |
+| `instances[].iid` | string | yes |  |  |
+| `instances[].name` | string | yes |  |  |
 | `locked` | boolean | yes |  | The name was used, and cannot be changed any more. |
 | `mode` | string | yes | one of `off`, `allowlist`, `open` |  |
 | `servers` | array of object | yes |  |  |
@@ -3476,6 +3487,7 @@ Switch federation on or off
 | `confirm_domain` | string | no |  | The same name again, to say it was meant. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `domain` | string | no |  | Needed the first time: the name to be known by from then on. |
+| `instance` | string | no |  | Which instance, when there are several. |
 | `mode` | string | yes | one of `off`, `allowlist`, `open` |  |
 
 **Reply 200**: Success
@@ -3483,7 +3495,12 @@ Switch federation on or off
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `domain` | string | yes |  | The name other servers know this one by. Empty until one is chosen. |
-| `has_home` | boolean | yes |  | There is one instance that apps and other servers reach. |
+| `has_home` | boolean | yes |  | There is an instance that other servers could reach. |
+| `instance` | string | yes |  | The instance all of this is about, or empty. |
+| `instances` | array of object | yes |  | The ones that can be chosen. Empty inside an instance. |
+| `instances[].address` | string | yes |  | Its own address, or empty for the one at every other address. |
+| `instances[].iid` | string | yes |  |  |
+| `instances[].name` | string | yes |  |  |
 | `locked` | boolean | yes |  | The name was used, and cannot be changed any more. |
 | `mode` | string | yes | one of `off`, `allowlist`, `open` |  |
 | `servers` | array of object | yes |  |  |
@@ -3511,6 +3528,7 @@ Allow or block a server
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `domain` | string | yes |  |  |
+| `instance` | string | no |  | Which instance, when there are several. |
 | `note` | string | no |  |  |
 | `rule` | string | yes | one of `none`, `allowed`, `blocked` |  |
 
@@ -3519,7 +3537,12 @@ Allow or block a server
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `domain` | string | yes |  | The name other servers know this one by. Empty until one is chosen. |
-| `has_home` | boolean | yes |  | There is one instance that apps and other servers reach. |
+| `has_home` | boolean | yes |  | There is an instance that other servers could reach. |
+| `instance` | string | yes |  | The instance all of this is about, or empty. |
+| `instances` | array of object | yes |  | The ones that can be chosen. Empty inside an instance. |
+| `instances[].address` | string | yes |  | Its own address, or empty for the one at every other address. |
+| `instances[].iid` | string | yes |  |  |
+| `instances[].name` | string | yes |  |  |
 | `locked` | boolean | yes |  | The name was used, and cannot be changed any more. |
 | `mode` | string | yes | one of `off`, `allowlist`, `open` |  |
 | `servers` | array of object | yes |  |  |
@@ -3547,13 +3570,19 @@ Take a server off the list
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `domain` | string | yes |  |  |
+| `instance` | string | no |  | Which instance, when there are several. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `domain` | string | yes |  | The name other servers know this one by. Empty until one is chosen. |
-| `has_home` | boolean | yes |  | There is one instance that apps and other servers reach. |
+| `has_home` | boolean | yes |  | There is an instance that other servers could reach. |
+| `instance` | string | yes |  | The instance all of this is about, or empty. |
+| `instances` | array of object | yes |  | The ones that can be chosen. Empty inside an instance. |
+| `instances[].address` | string | yes |  | Its own address, or empty for the one at every other address. |
+| `instances[].iid` | string | yes |  |  |
+| `instances[].name` | string | yes |  |  |
 | `locked` | boolean | yes |  | The name was used, and cannot be changed any more. |
 | `mode` | string | yes | one of `off`, `allowlist`, `open` |  |
 | `servers` | array of object | yes |  |  |
@@ -4479,6 +4508,7 @@ Text, as `text/plain`.
 | POST | [`/api/owner/instances`](#post-apiownerinstances) | Create an instance | browser session or API key, admins |
 | POST | [`/api/owner/instances/legacy-credentials/end`](#post-apiownerinstanceslegacy-credentialsend) | Stop credentials from before instances working | browser session only, the owner |
 | GET | [`/api/owner/instances/{iid}/accounts`](#get-apiownerinstancesiidaccounts) | An instance's accounts | browser session only, the owner |
+| POST | [`/api/owner/instances/{iid}/address`](#post-apiownerinstancesiidaddress) | Give an instance its own address | browser session only, the owner |
 | POST | [`/api/owner/instances/{iid}/admins`](#post-apiownerinstancesiidadmins) | Appoint or remove an instance admin | browser session or API key, admins |
 | POST | [`/api/owner/instances/{iid}/archive`](#post-apiownerinstancesiidarchive) | Archive an instance | browser session only, the owner |
 | POST | [`/api/owner/instances/{iid}/auth-overrides`](#post-apiownerinstancesiidauth-overrides) | Tighten sign-in for one instance | browser session only, the owner |
@@ -4610,6 +4640,36 @@ An instance's accounts
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `users` | array of [`User`](#user) | yes |  |  |
+
+### POST /api/owner/instances/{iid}/address
+
+Give an instance its own address
+
+Phone apps and other servers name no instance: they reach the one whose address they were given. The name also has to lead to this server, which is set up outside it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `iid` | path | string | yes |  | The instance's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `address` | string | yes | at most 253 characters | A host name alone, like family.example.com. Empty takes it away. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `address` | string | yes |  |  |
 
 ### POST /api/owner/instances/{iid}/admins
 
@@ -5087,6 +5147,7 @@ Apps you are signed in to
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `address` | string | yes |  | What to give an app that asks for a server, or empty if apps reach this instance nowhere. |
 | `apps` | array of object | yes |  |  |
 | `apps[].created_at` | string (date-time) or null | yes |  |  |
 | `apps[].id` | string | yes |  |  |
@@ -5129,7 +5190,7 @@ What an app asks for
 |  |  |
 |---|---|
 | Who may call | browser session only, anyone signed in |
-| Errors | 400, 401, 403, 429, 503 |
+| Errors | 400, 401, 403, 409, 429, 503 |
 
 **Parameters**
 
@@ -5159,7 +5220,7 @@ Let an app in, or refuse it
 |  |  |
 |---|---|
 | Who may call | browser session only, anyone signed in |
-| Errors | 400, 401, 403, 429, 503 |
+| Errors | 400, 401, 403, 409, 429, 503 |
 
 **Request body**
 
@@ -5341,6 +5402,7 @@ The shapes the routes above refer to by name.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `accounts` | integer or null | yes |  | Accounts in the instance, its owner seat left out. null when it is not active. |
+| `address` | string | yes |  | The host name where phone apps and other servers find this instance, or empty. |
 | `archived_at` | string (date-time) or null | yes |  |  |
 | `auth_overrides` | object | yes |  |  |
 | `auth_overrides.api_keys_off` | boolean | no |  |  |

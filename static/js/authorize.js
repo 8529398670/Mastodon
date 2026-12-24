@@ -35,15 +35,7 @@ const Authorize = {
 			return true;
 		}
 		if ( !me.authenticated ) {
-			this.keep();
-			App.renderSignedOut();
-			Dom.show( Dom.get( "authorize-sign-in" ) , true );
-			Dom.get( "authorize-link-form" ).addEventListener( "submit" , ( event ) => {
-				event.preventDefault();
-				const match = /\/login\/([^\s/?#]+)/.exec( Dom.get( "authorize-link" ).value );
-				if ( match ) window.location.assign( "/login/" + match[ 1 ] );
-				else Dom.fieldError( Dom.get( "authorize-link" ) , I18n.get( "authorize.bad_link" ) );
-			} );
+			this.signIn();
 			return true;
 		}
 		Dom.show( Dom.get( "authorize" ) , true );
@@ -54,9 +46,25 @@ const Authorize = {
 		try {
 			await this.ask( me );
 		} catch ( error ) {
-			this.stop( error.message );
+			// Signed in here to another instance than this address is for.
+			if ( error.message === "other_instance" ) {
+				Dom.show( Dom.get( "authorize" ) , false );
+				this.signIn();
+			} else this.stop( error.message );
 		}
 		return true;
+	},
+
+	signIn() {
+		this.keep();
+		App.renderSignedOut();
+		Dom.show( Dom.get( "authorize-sign-in" ) , true );
+		Dom.get( "authorize-link-form" ).addEventListener( "submit" , ( event ) => {
+			event.preventDefault();
+			const match = /\/login\/([^\s/?#]+)/.exec( Dom.get( "authorize-link" ).value );
+			if ( match ) window.location.assign( "/login/" + match[ 1 ] );
+			else Dom.fieldError( Dom.get( "authorize-link" ) , I18n.get( "authorize.bad_link" ) );
+		} );
 	},
 
 	stop( text ) {

@@ -4,21 +4,26 @@ The base is the `rust-webserver` template, whose own departures are listed with
 that skill. These are the ones this app adds. Rule numbers are those of
 `webserver-spec`.
 
-## One instance is public
+## An address chooses an instance
 
 - **Rule:** INST-6 (the instance comes from the caller's credential alone).
 - **What we do:** WebFinger, actors, inboxes, app registration and the public
-  pages have no credential, so they act on one *home* instance: the only one
-  there is, or the one named in `social.home_instance`. Nothing in a request can
-  choose another. Every other instance keeps the rule and has no phone apps and
-  no federation.
-- **Where:** `src/http/wire.rs`, `src/social.rs`
+  pages have no credential. They act on the instance whose address the request
+  came by (`Host`), which the owner sets on the Instances screen. At any other
+  address they act on the *home* instance: the only one there is, or the one
+  named in `social.home_instance`. This gives nobody an account: it only decides
+  which instance a caller with no credential is talking to. An app's token works
+  at its own instance's address or at one that is no instance's. An instance with
+  neither an address nor the home setting has no phone apps and no federation.
+- **Where:** `instance_at` and `prepare` in `src/http/wire.rs`, `src/social.rs`,
+  `set_address` in `src/instances/`
 
-## The owner's Federation routes act on the home instance
+## The owner's Federation routes act on one instance
 
 - **Rule:** INST-6, and the owner's control session holding no instance data.
 - **What we do:** `/api/owner/federation` reads and writes the server list and
-  the locked name, which are kept in the home instance's database.
+  the locked name, which are kept in an instance's database: the one named in
+  the request, else the home instance. Inside an instance it is always that one.
 - **Where:** `src/routes/federation.rs`
 
 ## Routes in somebody else's format

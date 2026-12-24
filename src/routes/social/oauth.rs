@@ -5,9 +5,9 @@ use base64::Engine;
 use macros::{ route , schema };
 use serde_json::{ Value , json };
 
-use crate::errors::{ Refusal , Result , forbidden , refuse };
+use crate::errors::{ Refusal , Result , conflict , forbidden , refuse };
 use crate::http::Ctx;
-use crate::http::wire::Params;
+use crate::http::wire::{ self , Params };
 use crate::logs::Kind;
 use crate::models::social::accounts;
 use crate::models::social::oauth::{ self , Asked , AskedIn , OUT_OF_BAND , OauthApp , SCOPES , Token };
@@ -42,6 +42,16 @@ pub struct AskedApp {
 	pub handle: String,
 }
 
+/// An app is known only to the instance whose address it was given. Someone
+/// signed in to another has to sign in there first.
+fn at_its_instance( c: &Ctx ) -> Result<()> {
+	let own = c.scope()?;
+	match wire::instance_at( &c.app , &c.host() )? {
+		Some( here ) if here.id != own.id => Err( conflict( "other_instance" ).into() ),
+		_ => Ok( () ),
+	}
+}
+
 fn asked( tx: &crate::db::Tx , input: &AskAppIn ) -> Result<Asked> {
 	let text = |field: &Option<String>| field.clone().unwrap_or_default();
 	oauth::check( tx , &AskedIn {
@@ -59,8 +69,10 @@ fn asked( tx: &crate::db::Tx , input: &AskAppIn ) -> Result<Asked> {
 	summary = "What an app asks for",
 	tag = "Social",
 	access = SESSION_ONLY,
+	errors = [ 409 ],
 )]
 fn ask( c: &Ctx , input: AskAppIn ) -> Result<AskedApp> {
+	at_its_instance( c )?;
 	let user = c.user_id()?;
 	c.store()?.read( |tx| {
 		let asked = asked( tx , &input )?;
@@ -117,11 +129,13 @@ fn back_to( uri: &str , pairs: &[ ( &str , &str ) ] ) -> Result<String> {
 	summary = "Let an app in, or refuse it",
 	tag = "Social",
 	access = SESSION_ONLY,
+	errors = [ 409 ],
 )]
 fn grant( c: &Ctx , input: GrantAppIn ) -> Result<GrantedApp> {
 	// An app keeps its token for good, so a session that a key opened may not
 	// make one (KEY-17).
 	own_session_only( c )?;
+	at_its_instance( c )?;
 	let user = c.user_id()?;
 	let state = input.state.clone().unwrap_or_default();
 	let asking = AskAppIn {

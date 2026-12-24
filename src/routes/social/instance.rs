@@ -8,7 +8,7 @@ use crate::errors::Result;
 use crate::http::Ctx;
 use crate::http::wire::Params;
 use crate::models::social::entities::{ Render , maybe_iso };
-use crate::models::social::{ Account , accounts , media , notifications , polls };
+use crate::models::social::{ Account , Mode , accounts , media , notifications , polls };
 
 /// The version of Mastodon whose API this is. Apps decide by it what to offer.
 const SPEAKS: &str = "4.3.0";
@@ -17,7 +17,7 @@ fn version() -> String {
 	format!( "{SPEAKS} (compatible; {})" , crate::app_info::build().version )
 }
 
-fn configuration( c: &Ctx ) -> Value {
+fn configuration( c: &Ctx , mode: Mode ) -> Value {
 	let social = &c.config().social;
 	json!( {
 		"urls": { "streaming": c.base_url().replacen( "http" , "ws" , 1 ) },
@@ -47,7 +47,7 @@ fn configuration( c: &Ctx ) -> Value {
 		"timelines_access": {
 			"live_feeds": { "local": "authenticated" , "remote": "authenticated" },
 		},
-		"limited_federation": c.config().federation.mode == "allowlist",
+		"limited_federation": mode == Mode::Allowlist,
 	} )
 }
 
@@ -71,7 +71,7 @@ fn instance_v2( c: &Ctx ) -> Result<Value> {
 			"thumbnail": { "url": format!( "{}/img/header.png" , cx.env.base ) , "blurhash": null , "versions": {} },
 			"icon": [],
 			"languages": [ "en" ],
-			"configuration": configuration( c ),
+			"configuration": configuration( c , cx.env.mode ),
 			"registrations": { "enabled": false , "approval_required": true , "message": null , "url": null },
 			"api_versions": { "mastodon": 2 },
 			"contact": { "email": "" , "account": null },
@@ -113,7 +113,7 @@ fn instance_v1( c: &Ctx ) -> Result<Value> {
 			"registrations": false,
 			"approval_required": true,
 			"invites_enabled": false,
-			"configuration": configuration( c ),
+			"configuration": configuration( c , cx.env.mode ),
 			"contact_account": null,
 			"rules": [],
 		} ) )

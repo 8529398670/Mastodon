@@ -20,9 +20,11 @@ use crate::logs::Kind;
 use crate::models::two_factor;
 
 /// The instance a password form is for: the one the `instance_hint` cookie
-/// names, else the only one there is (INST-19).
+/// names, else the one whose address this is, else the only one there is
+/// (INST-19).
 fn hinted_scope( c: &Ctx ) -> Option<Scope> {
-	let hint = pages::hint( c ).or_else( || {
+	let own = || c.app.instances.at_address( &c.host() ).map( |row| row.iid );
+	let hint = pages::hint( c ).or_else( own ).or_else( || {
 		let mut active = c.app.instances.active();
 		( active.len() == 1 ).then( || active.remove( 0 ).iid )
 	} )?;

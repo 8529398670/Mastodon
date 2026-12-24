@@ -7,13 +7,15 @@ use std::sync::{ Mutex , MutexGuard };
 use crate::app::App;
 use crate::db::{ SOCIAL_META , Tx };
 use crate::errors::Result;
-use crate::instances::Scope;
+use crate::instances::{ Registry , Scope };
 use crate::live::hub::{ Hub , Refused , Subscription };
 use crate::models::files::Dirs;
 use crate::models::social::{ Cx , Effects , Env , Event , Mode };
 
-/// The domain this server is known by, once it has federated.
+/// The domain an instance is known by, once it has federated.
 pub const DOMAIN: &str = "domain";
+/// Whom an instance talks to. The settings may allow less, never more.
+pub const MODE: &str = "mode";
 /// Apps and pages listening at one time.
 const LISTENERS: usize = 512;
 
@@ -53,26 +55,61 @@ fn host_of( base: &str ) -> String {
 	rest.split( '/' ).next().unwrap_or_default().to_lowercase()
 }
 
-/// Whether other servers and apps reach this instance.
-fn is_home( app: &App , scope: &str ) -> bool {
+/// Whether this is the instance of every address that is no instance's own.
+pub fn is_home( app: &App , iid: &str ) -> bool {
 	let wanted = &app.config().social.home_instance;
 	if wanted.is_empty() {
-		matches!( app.instances.active().as_slice() , [ only ] if only.iid == scope )
+		matches!( app.instances.active().as_slice() , [ only ] if only.iid == iid )
 	} else {
-		wanted == scope
+		wanted == iid
 	}
+}
+
+/// The name that was fixed the first time an instance federated.
+pub fn locked_name( scope: &Scope ) -> Result<Option<String>> {
+	scope.store.read( |tx| tx.get::<String>( SOCIAL_META , DOMAIN ) )
+}
+
+/// Whether a name is another instance's address, or what other servers know it
+/// by.
+pub fn is_name_of_another( registry: &Registry , iid: &str , name: &str ) -> Result<bool> {
+	if name.is_empty() {
+		return Ok( false );
+	}
+	if registry.at_address( name ).is_some_and( |row| row.iid != iid ) {
+		return Ok( true );
+	}
+	for row in registry.active().iter().filter( |row| row.iid != iid ) {
+		if let Some( scope ) = registry.enter( &row.iid )?
+			&& locked_name( &scope )?.as_deref() == Some( name )
+		{
+			return Ok( true );
+		}
+	}
+	Ok( false )
+}
+
+/// Whom an instance talks to: nobody before it has a name that other servers
+/// find it by, and then as much as both it and the settings allow.
+pub fn mode_of( app: &App , scope: &Scope , tx: &Tx ) -> Result<Mode> {
+	let Some( name ) = tx.get::<String>( SOCIAL_META , DOMAIN )? else { return Ok( Mode::Off ) };
+	let is_found = if app.instances.at_address( &name ).is_some() {
+		scope.instance.address == name
+	} else {
+		is_home( app , &scope.id )
+	};
+	if !is_found {
+		return Ok( Mode::Off );
+	}
+	let most = Mode::parse( &app.config().federation.mode );
+	let own = tx.get::<String>( SOCIAL_META , MODE )?.map_or( most , |own| Mode::parse( &own ) );
+	Ok( own.min( most ) )
 }
 
 /// What this server is called. `base` is the address the request came by.
 pub fn env( app: &App , scope: &Scope , tx: &Tx , base: &str ) -> Result<Env> {
 	let config = app.config();
 	let locked = tx.get::<String>( SOCIAL_META , DOMAIN )?;
-	// Without a name of its own a server cannot be talked to, and only the home
-	// instance is where other servers arrive.
-	let mode = match &locked {
-		Some( _ ) if is_home( app , &scope.id ) => Mode::parse( &config.federation.mode ),
-		_ => Mode::Off,
-	};
 	let origin = match &locked {
 		Some( domain ) => origin_of( domain , config.federation.allow_private_targets ),
 		None => base.to_string(),
@@ -81,7 +118,7 @@ pub fn env( app: &App , scope: &Scope , tx: &Tx , base: &str ) -> Result<Env> {
 		base: if base.is_empty() { origin.clone() } else { base.to_string() },
 		domain: locked.unwrap_or_else( || host_of( base ) ),
 		origin,
-		mode,
+		mode: mode_of( app , scope , tx )?,
 		max_characters: usize::try_from( config.social.max_characters ).unwrap_or( 500 ),
 	} )
 }

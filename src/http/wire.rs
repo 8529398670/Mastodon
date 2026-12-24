@@ -70,8 +70,17 @@ pub async fn upload_turn( path: &str ) -> Option<OwnedSemaphorePermit> {
 	if is_upload( path ) { TURNS.clone().acquire_owned().await.ok() } else { None }
 }
 
-/// The instance that apps and other servers reach: they name none. It comes
-/// from the settings alone, never from the request.
+/// The instance that apps and other servers reach by an address: they name
+/// none. It is the one the owner gave that address, else the home instance.
+pub fn instance_at( app: &App , host: &str ) -> Result<Option<Scope>> {
+	match app.instances.at_address( host ) {
+		Some( row ) => app.instances.enter( &row.iid ),
+		None => home( app ),
+	}
+}
+
+/// The instance of every address that is no instance's own. It comes from the
+/// settings alone, never from the request.
 pub fn home( app: &App ) -> Result<Option<Scope>> {
 	let wanted = &app.config().social.home_instance;
 	if !wanted.is_empty() {
@@ -84,8 +93,8 @@ pub fn home( app: &App ) -> Result<Option<Scope>> {
 }
 
 /// Before anything looks at the path: answers a preflight, keeps an app's
-/// token to the app API, and binds the home instance where no credential names
-/// one.
+/// token to the app API and to its instance's address, and binds the address's
+/// instance where no credential names one.
 pub fn prepare( c: &Ctx ) -> Result<Option<Response>> {
 	let family = family( &c.normal_path );
 	let by_app =
@@ -101,17 +110,28 @@ pub fn prepare( c: &Ctx ) -> Result<Option<Response>> {
 			}
 			// Who a browser is signed in as means nothing here.
 			*c.actor.borrow_mut() = None;
-			let home = home( &c.app )?.ok_or_else( || not_found( "not found" ) )?;
-			c.bind( home );
+			let own = instance_at( &c.app , &c.host() )?.ok_or_else( || not_found( "not found" ) )?;
+			c.bind( own );
 		}
 		Some( Family::Client ) => {
 			if c.method == "OPTIONS" {
 				return Ok( Some( Response::new( 204 ) ) );
 			}
-			if c.try_scope().is_none()
-				&& let Some( home ) = home( &c.app )?
+			let owner = c.app.instances.at_address( &c.host() );
+			let is_elsewhere = c
+				.try_scope()
+				.is_some_and( |scope| owner.as_ref().is_some_and( |row| row.iid != scope.id ) );
+			if by_app && is_elsewhere {
+				return Err( token_invalid().into() );
+			}
+			// Signing an app in is about the address it was given, whichever
+			// instance this browser is signed in to.
+			let is_sign_in = c.normal_path.starts_with( "/oauth/" );
+			if ( c.try_scope().is_none() || ( is_sign_in && is_elsewhere ) )
+				&& let Some( own ) = instance_at( &c.app , &c.host() )?
 			{
-				c.bind( home );
+				*c.actor.borrow_mut() = None;
+				c.bind( own );
 			}
 			if c.try_scope().is_none() {
 				return Err( not_found( "this server has no social instance yet" ).into() );

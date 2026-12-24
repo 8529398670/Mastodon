@@ -5,7 +5,7 @@ use serde_json::{ Value , json };
 
 use crate::errors::Result;
 use crate::http::Ctx;
-use crate::http::wire::{ Params , token_invalid };
+use crate::http::wire::{ self , Params , token_invalid };
 use crate::logs::Kind;
 use crate::models::social::oauth::{ self , OUT_OF_BAND , Token };
 use crate::time::Time;
@@ -90,6 +90,9 @@ pub struct ConnectedApp {
 
 #[schema]
 pub struct ConnectedApps {
+	/// What to give an app that asks for a server, or empty if apps reach
+	/// this instance nowhere.
+	pub address: String,
 	pub apps: Vec<ConnectedApp>,
 }
 
@@ -100,6 +103,14 @@ pub struct ConnectedApps {
 	access = SESSION_ONLY,
 )]
 fn connected( c: &Ctx ) -> Result<ConnectedApps> {
+	let scope = c.scope()?;
+	let is_here = || -> Result<bool> {
+		Ok( wire::instance_at( &c.app , &c.host() )?.is_some_and( |here| here.id == scope.id ) )
+	};
+	let address = match scope.instance.address.as_str() {
+		"" if is_here()? => c.host(),
+		own => own.to_string(),
+	};
 	let tokens = c.store()?.read( |tx| oauth::of_user( tx , c.user_id()? ) )?;
 	let apps = tokens
 		.into_iter()
@@ -112,7 +123,7 @@ fn connected( c: &Ctx ) -> Result<ConnectedApps> {
 			last_used_at: token.last_used_at,
 		} )
 		.collect();
-	Ok( ConnectedApps { apps } )
+	Ok( ConnectedApps { address , apps } )
 }
 
 #[schema]

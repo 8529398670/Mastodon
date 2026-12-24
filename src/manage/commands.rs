@@ -29,6 +29,7 @@ pub fn run( name: &str , flags: &Flags , backend: &dyn Backend , env: &Env ) -> 
 		"create-login" => create_login( flags , backend , &address ),
 		"reissue-login" => reissue_login( flags , backend , &address ),
 		"list-instances" => list_instances( backend ),
+		"set-address" => set_address( flags , backend ),
 		"list-users" => list_users( backend ),
 		"set-disabled" => set_disabled( flags , backend ),
 		"revoke-access" => revoke_access( flags , backend ),
@@ -125,7 +126,22 @@ fn list_instances( backend: &dyn Backend ) -> Result<()> {
 		println!( "no instances" );
 	}
 	for row in &instances {
-		println!( "{:<14} {:<30} {}" , row.iid , row.name , row.status );
+		println!( "{}" , format!( "{:<14} {:<30} {:<9} {}" , row.iid , row.name , row.status , row.address ).trim_end() );
+	}
+	Ok( () )
+}
+
+fn set_address( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
+	let address = match ( flags.text( "address" ) , flags.is_on( "clear" ) ) {
+		( Some( address ) , false ) if !address.trim().is_empty() => address,
+		( None , true ) => "",
+		_ => bail!( "give --address <host name>, or --clear to take it away" ),
+	};
+	let row = backend.set_address( address )?;
+	if row.address.is_empty() {
+		println!( "{} has no address of its own" , row.name );
+	} else {
+		println!( "{} is at {}" , row.name , row.address );
 	}
 	Ok( () )
 }

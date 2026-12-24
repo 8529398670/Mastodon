@@ -13,7 +13,7 @@ use crate::config::{ Config , Layout };
 use crate::db::{ CONTROL_MIGRATIONS , Options , Store , Tx };
 use crate::encryption::Key;
 use crate::errors::{ Result , conflict , invalid , not_found };
-use crate::instances::{ CONTROL , Registry , Scope , Status , is_iid };
+use crate::instances::{ CONTROL , Registry , Scope , Status , is_iid , operations };
 use crate::models::credentials::{ self , Marks };
 use crate::models::login_tokens::{ self , LinkOptions , LinkTtl };
 use crate::models::users::NewUser;
@@ -163,6 +163,15 @@ fn owner_of( tx: &Tx , user_id: u64 , name: &str ) -> Result<String> {
 	Ok( users::get( tx , user_id )?.map_or_else( || name.to_string() , |user| user.display_name ) )
 }
 
+fn instance_row( row: crate::instances::Instance ) -> InstanceRow {
+	InstanceRow {
+		iid: row.iid,
+		name: row.name,
+		status: row.status.as_str().to_string(),
+		address: row.address,
+	}
+}
+
 impl Backend for Direct<'_> {
 	fn route( &self ) -> String {
 		self.route.clone()
@@ -176,12 +185,14 @@ impl Backend for Direct<'_> {
 	}
 
 	fn instances( &self ) -> Result<Vec<InstanceRow>> {
-		let row = |row: crate::instances::Instance| InstanceRow {
-			iid: row.iid,
-			name: row.name,
-			status: row.status.as_str().to_string(),
-		};
-		Ok( self.registry.list().into_iter().map( row ).collect() )
+		Ok( self.registry.list().into_iter().map( instance_row ).collect() )
+	}
+
+	fn set_address( &self , address: &str ) -> Result<InstanceRow> {
+		if !is_iid( &self.named ) {
+			return Err( invalid( "name the instance with --instance <id>" ).into() );
+		}
+		operations::set_address( self.registry , &self.named , address ).map( instance_row )
 	}
 
 	fn users( &self ) -> Result<Vec<UserRow>> {

@@ -13,7 +13,7 @@ use serde::{ Deserialize , Serialize };
 use crate::config::Config;
 use crate::db::{ INSTANCE_MIGRATIONS , INSTANCES , Options , Store , create_private_dir };
 use crate::encryption::{ Key , base64url , random_bytes };
-use crate::errors::{ Refusal , Result , code , not_found , refuse };
+use crate::errors::{ Refusal , Result , code , conflict , not_found , refuse };
 use crate::time::Time;
 
 /// The scope of the container itself.
@@ -63,6 +63,8 @@ pub struct Instance {
 	pub archived_at: Option<Time>,
 	pub limits: Limits,
 	pub auth_overrides: Overrides,
+	/// The host name that is this instance's alone, or empty.
+	pub address: String,
 }
 
 /// The database a request works in: one instance's, or control's (INST-6).
@@ -388,6 +390,38 @@ impl Registry {
 		Ok( row )
 	}
 
+	/// The instance a host name belongs to, whether or not it is active: an
+	/// address never falls to another one while its own is archived.
+	pub fn at_address( &self , host: &str ) -> Option<Instance> {
+		if host.is_empty() {
+			return None;
+		}
+		let state = self.state();
+		state.rows.values().find( |row| row.status != Status::Purged && row.address == host ).cloned()
+	}
+
+	/// Gives an instance its address, or takes it away. No two have the same.
+	pub fn set_address( &self , iid: &str , address: &str ) -> Result<Instance> {
+		let row = self.control.write( |tx| {
+			let rows = tx.list::<Instance>( INSTANCES )?;
+			let is_taken = !address.is_empty()
+				&& rows.iter().any( |row| {
+					row.iid != iid && row.status != Status::Purged && row.address == address
+				} );
+			if is_taken {
+				return Err( conflict( "address_taken" ).into() );
+			}
+			let mut row = tx
+				.get::<Instance>( INSTANCES , iid )?
+				.ok_or_else( || not_found( "instance not found" ) )?;
+			row.address = address.to_string();
+			tx.put( INSTANCES , iid , &row )?;
+			Ok( row )
+		} )?;
+		self.state().rows.insert( iid.to_string() , row.clone() );
+		Ok( row )
+	}
+
 	/// Waits until nobody is inside, then closes the database. The instance
 	/// must no longer be active. Answers whether it closed in time.
 	pub fn drain( &self , iid: &str , patience: Duration ) -> bool {
@@ -512,6 +546,33 @@ mod tests {
 		assert_eq!( as_refusal( &refused ).unwrap().sent_code() , Some( code::INSTANCE_OFFLINE ) );
 		set( Status::Active ).unwrap();
 		assert!( registry.enter( &iid ).unwrap().is_some() );
+	}
+
+	#[test]
+	fn an_address_is_one_instances_alone() {
+		let folder = tempfile::tempdir().unwrap();
+		let registry = registry( folder.path() , 8 );
+		let ( a , b ) = ( create( &registry , "a" ) , create( &registry , "b" ) );
+		let at = |registry: &Registry , host: &str| registry.at_address( host ).map( |row| row.iid );
+		assert_eq!( at( &registry , "" ) , None );
+		registry.set_address( &a , "a.example" ).unwrap();
+		assert!( registry.set_address( &b , "a.example" ).is_err() );
+		assert_eq!( at( &registry , "a.example" ) , Some( a.clone() ) );
+		let set = |status| {
+			registry.update( &a , |row| {
+				row.status = status;
+				Ok( () )
+			} )
+		};
+		// Archived it keeps its address; deleted for good it does not.
+		set( Status::Archived ).unwrap();
+		assert_eq!( at( &registry , "a.example" ) , Some( a.clone() ) );
+		assert!( registry.set_address( &b , "a.example" ).is_err() );
+		set( Status::Purged ).unwrap();
+		assert_eq!( at( &registry , "a.example" ) , None );
+		registry.set_address( &b , "a.example" ).unwrap();
+		let registry = restarted( registry , folder.path() );
+		assert_eq!( at( &registry , "a.example" ) , Some( b ) );
 	}
 
 	#[test]

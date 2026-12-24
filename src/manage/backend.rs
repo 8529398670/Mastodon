@@ -105,6 +105,7 @@ pub struct InstanceRow {
 	pub iid: String,
 	pub name: String,
 	pub status: String,
+	pub address: String,
 }
 
 #[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
@@ -145,6 +146,8 @@ pub trait Backend {
 	fn health( &self ) -> Result<Health>;
 	/// Every instance, whichever one was named.
 	fn instances( &self ) -> Result<Vec<InstanceRow>>;
+	/// Gives the named instance its own address; empty takes it away.
+	fn set_address( &self , address: &str ) -> Result<InstanceRow>;
 	fn users( &self ) -> Result<Vec<UserRow>>;
 	fn create_user( &self , name: &str , role: &str , link: LinkAsk ) -> Result<LoginMade>;
 	fn reissue_login( &self , user_id: u64 , link: LinkAsk ) -> Result<LoginMade>;

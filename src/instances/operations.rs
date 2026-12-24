@@ -18,6 +18,7 @@ use crate::models::credentials::Marks;
 use crate::models::login_tokens::{ self , Issued , LinkOptions };
 use crate::models::users::{ self , NewUser };
 use crate::models::{ By , Kind , Role , User , owner };
+use crate::social;
 use crate::time::Time;
 
 /// How long the link of a hand-off between scopes lasts (INST-22).
@@ -219,6 +220,34 @@ pub fn set_overrides( app: &App , iid: &str , overrides: Overrides ) -> Result<I
 		row.auth_overrides = overrides;
 		Ok( () )
 	} )
+}
+
+/// Gives an instance an address of its own, where phone apps and other servers
+/// find it, or takes it away (empty).
+pub fn set_address( registry: &Registry , iid: &str , text: &str ) -> Result<Instance> {
+	let own = open_active( registry , iid )?;
+	let address = if text.trim().is_empty() {
+		String::new()
+	} else {
+		let address = crate::federation::servers::clean( text )?;
+		if !address.contains( '.' ) {
+			return Err( crate::errors::invalid( "bad_domain" ).into() );
+		}
+		address
+	};
+	let before = &own.instance.address;
+	if *before == address {
+		return Ok( own.instance.clone() );
+	}
+	// Other servers know the people here by it.
+	if !before.is_empty() && social::locked_name( &own )?.as_ref() == Some( before ) {
+		return Err( conflict( "address_locked" ).into() );
+	}
+	if social::is_name_of_another( registry , iid , &address )? {
+		return Err( conflict( "address_taken" ).into() );
+	}
+	drop( own );
+	registry.set_address( iid , &address )
 }
 
 /// Shuts an instance at once: every credential in it fails (INST-15) and its

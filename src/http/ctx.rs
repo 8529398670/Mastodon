@@ -160,6 +160,12 @@ impl Ctx {
 		self.app.base_url( &self.headers )
 	}
 
+	/// The name the request reached the server by, as an instance's address is
+	/// written.
+	pub fn host( &self ) -> String {
+		host_name( self.header( "host" ).unwrap_or_default() )
+	}
+
 	/// The body, once.
 	pub fn take_body( &self ) -> Sent {
 		self.sent.borrow_mut().take().unwrap_or( Sent::Bytes( Bytes::new() ) )
@@ -265,3 +271,28 @@ impl Ctx {
 	}
 }
 
+/// `A.example.:443` is `a.example`. Another port stays.
+fn host_name( sent: &str ) -> String {
+	let sent = sent.trim().to_ascii_lowercase();
+	let ( name , port ) = match sent.rsplit_once( ':' ) {
+		Some( ( name , port ) ) if !port.contains( ']' ) => ( name , port ),
+		_ => ( sent.as_str() , "" ),
+	};
+	let name = name.strip_suffix( '.' ).unwrap_or( name );
+	if matches!( port , "" | "80" | "443" ) { name.to_string() } else { format!( "{name}:{port}" ) }
+}
+
+#[cfg( test )]
+mod tests {
+	use super::host_name;
+
+	#[test]
+	fn one_host_has_one_name() {
+		for sent in [ "a.example" , "A.Example" , "a.example:443" , "a.example.:80" , " a.example. " ] {
+			assert_eq!( host_name( sent ) , "a.example" , "{sent}" );
+		}
+		assert_eq!( host_name( "a.localhost:29735" ) , "a.localhost:29735" );
+		assert_eq!( host_name( "[::1]" ) , "[::1]" );
+		assert_eq!( host_name( "" ) , "" );
+	}
+}
