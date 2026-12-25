@@ -57,7 +57,13 @@ const Authorize = {
 
 	signIn() {
 		this.keep();
+		this.showSignIn( "authorize.sign_in_body" );
+	},
+
+	// The signed-out page, with a place to paste a login link. Also for /share.
+	showSignIn( body ) {
 		App.renderSignedOut();
+		Dom.text( Dom.get( "authorize-sign-in-body" ) , I18n.get( body ) );
 		Dom.show( Dom.get( "authorize-sign-in" ) , true );
 		Dom.get( "authorize-link-form" ).addEventListener( "submit" , ( event ) => {
 			event.preventDefault();

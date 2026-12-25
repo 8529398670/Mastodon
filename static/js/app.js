@@ -95,6 +95,7 @@ const App = {
 			return;
 		}
 		if ( await Authorize.init( me ) ) return;
+		if ( Share.init( me ) ) return;
 		if ( Join.credential() !== "" ) {
 			await Join.init( me );
 			return;

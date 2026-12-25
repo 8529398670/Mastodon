@@ -24,6 +24,15 @@ need https, so they cannot use a plain `http://` address. Signing in there takes
 password, set on the Account screen, or a pasted login link. Apps update while
 they are open; there are no push notifications.
 
+## Sharing from the browser
+
+`/share?text=...` opens the post form with that text in it, as Mastodon's own
+address does (`title` and `url` work too). Browser extensions such as
+[Share to Mastodon](https://github.com/corbindavenport/share-to-mastodon) use
+it: add this server's name, without `https://`, in the extension's settings.
+Nothing is posted until **Post** is pressed. Someone who is signed out signs in
+first and then finds the text waiting.
+
 ## Base91 posts
 
 Anyone can switch on a B91 icon on their new post form, on the

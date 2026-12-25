@@ -12,7 +12,7 @@ const Social = {
 	// Only on a public page: whether its visitor may search posts.
 	canVisitorsSearch: false,
 
-	screens: [ "home" , "local" , "notifications" , "direct" , "search" , "people" , "bookmarks" , "favourites" , "lists" , "filters" , "profile-settings" , "profile" , "post" , "tag" , "list" ],
+	screens: [ "home" , "local" , "notifications" , "direct" , "search" , "people" , "bookmarks" , "favourites" , "lists" , "filters" , "profile-settings" , "profile" , "post" , "tag" , "list" , "share" ],
 
 	// Addresses that hold a name or an id: nav.js asks which screen they are.
 	viewFor( path ) {
@@ -33,6 +33,7 @@ const Social = {
 			if ( me.viewing || me.role === "viewer" ) return;
 			Dom.show( this.view( "welcome" ) , true );
 			Nav.fallback = "welcome";
+			Share.keep();
 			Dom.get( "welcome-name" ).value = this.profile.suggested;
 			Dom.text( Dom.get( "welcome-domain" ) , "@" + this.profile.domain );
 			Dom.onSubmit( Dom.get( "welcome-form" ) , this.onClaim.bind( this ) );
@@ -126,6 +127,7 @@ const Social = {
 				case "notifications": await this.notifications( holder ); break;
 				case "direct": await this.direct( holder ); break;
 				case "search": this.search( holder ); break;
+				case "share": Share.show( holder ); break;
 				case "people": await this.people( holder ); break;
 				case "profile": await People.profile( holder , path.slice( 2 ) ); break;
 				case "post": await this.thread( holder , last ); break;

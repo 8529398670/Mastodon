@@ -11,7 +11,8 @@ const Composer = {
 	},
 
 	// options.replyTo: the post answered. options.editing: the post changed,
-	// with its text. options.done( status ) runs after, with null for Cancel.
+	// with its text. options.text: what a new post starts with.
+	// options.done( status ) runs after, with null for Cancel.
 	make( options ) {
 		const editing = options.editing;
 		const replyTo = options.replyTo;
@@ -19,7 +20,8 @@ const Composer = {
 		const state = { files: editing ? editing.media_attachments.slice() : [] , poll: false , waiting: 0 , b91: false };
 
 		const text = Dom.el( "textarea" , { class: "form-control" , attrs: { id: id , rows: "3" , placeholder: SocialApi.text( replyTo ? "reply_placeholder" : "compose_placeholder" ) } } );
-		text.value = editing ? editing.text : replyTo ? this.opening( replyTo ) : "";
+		let start = editing ? editing.text : replyTo ? this.opening( replyTo ) : options.text || "";
+		text.value = start;
 		const warning = Dom.el( "input" , { class: "form-control" , attrs: { type: "text" , maxlength: "200" , "aria-label": SocialApi.text( "warning_label" ) , placeholder: SocialApi.text( "warning_label" ) } } );
 		warning.value = editing ? editing.spoiler_text : replyTo ? replyTo.spoiler_text : "";
 		warning.hidden = warning.value === "";
@@ -126,7 +128,8 @@ const Composer = {
 					? await SocialApi.put( "/api/v1/statuses/" + editing.id , sent )
 					: await SocialApi.post( "/api/v1/statuses" , sent );
 				if ( !editing ) {
-					text.value = replyTo ? this.opening( replyTo ) : "";
+					start = replyTo ? this.opening( replyTo ) : "";
+					text.value = start;
 					warning.value = "";
 					warning.hidden = true;
 					state.files = [];
@@ -138,7 +141,7 @@ const Composer = {
 				if ( options.done ) options.done( made );
 			} );
 		} );
-		form.isDirty = () => text.value !== ( editing ? editing.text : replyTo ? this.opening( replyTo ) : "" ) || ( !editing && state.files.length > 0 );
+		form.isDirty = () => text.value !== start || ( !editing && state.files.length > 0 );
 		draw();
 		count();
 		return form;

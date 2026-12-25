@@ -199,11 +199,12 @@
 				</div>
 			</section>
 
-			<!-- A phone app asks to be let in: /oauth/authorize (js/authorize.js). -->
+			<!-- A phone app asks to be let in: /oauth/authorize (js/authorize.js). The
+			     sign-in card is also for /share (js/share.js). -->
 			<section id="authorize-sign-in" class="card" hidden>
 				<div class="card-body">
 					<h2 class="h4 card-title" data-i18n="authorize.sign_in_heading"></h2>
-					<p data-i18n="authorize.sign_in_body"></p>
+					<p id="authorize-sign-in-body"></p>
 					<form id="authorize-link-form" autocomplete="off">
 						<div class="mb-3">
 							<label for="authorize-link" class="form-label" data-i18n="authorize.link_label"></label>
@@ -341,6 +342,8 @@
 				<section class="view social-view" data-view="lists" data-path="/lists" hidden><div class="social-holder vstack gap-3"></div></section>
 				<section class="view social-view" data-view="filters" data-path="/filters" hidden><div class="social-holder vstack gap-3"></div></section>
 				<section class="view social-view" data-view="profile-settings" data-path="/profile-settings" hidden><div class="social-holder vstack gap-3"></div></section>
+				<!-- What a browser extension shares: js/share.js. -->
+				<section class="view social-view" data-view="share" data-path="/share" hidden><div class="social-holder vstack gap-3"></div></section>
 				<!-- These four are at an address with a name in it (Social.viewFor). -->
 				<section class="view social-view" data-view="profile" hidden><div class="social-holder vstack gap-3"></div></section>
 				<section class="view social-view" data-view="post" hidden><div class="social-holder vstack gap-3"></div></section>
@@ -1693,6 +1696,7 @@
 	<script src="/js/social.js"></script>
 	<script src="/js/moderation.js"></script>
 	<script src="/js/authorize.js"></script>
+	<script src="/js/share.js"></script>
 	<script src="/js/app.js"></script>
 </body>
 </html>

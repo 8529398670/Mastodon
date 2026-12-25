@@ -1246,6 +1246,9 @@ authorize:
   deny: "Don't allow"
   code_body: "Copy this code into the app. It works once, for five minutes."
 
+share:
+  sign_in_body: "Paste a login link, or sign in with your password if you have one. What you are sharing will be waiting for you."
+
 moderation:
   description: "What people reported, and the accounts you suspended or silenced."
   limited_heading: "Suspended and silenced accounts"
