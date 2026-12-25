@@ -332,42 +332,11 @@ const Social = {
 
 	// ---- Finding and following ----
 
+	// What is looked for is kept in the address, so going back finds it again.
 	search( holder ) {
-		const query = new URLSearchParams( window.location.search ).get( "q" ) || "";
-		const input = Dom.el( "input" , { class: "form-control" , attrs: { type: "search" , "aria-label": SocialApi.text( "search_label" ) , placeholder: SocialApi.text( this.profile.federates ? "search_placeholder_federated" : "search_placeholder" ) } } );
-		const found = Dom.el( "div" , { class: "vstack gap-3" } );
-		let asked = 0;
-		const run = async ( resolve ) => {
-			const text = input.value.trim();
-			asked += 1;
-			const own = asked;
-			if ( text === "" ) {
-				found.replaceChildren();
-				return;
-			}
-			const answer = await SocialApi.attempt( () => SocialApi.get( "/api/v2/search" , { q: text , resolve: resolve } ) );
-			if ( !answer || own !== asked ) return;
-			const parts = [];
-			if ( answer.accounts.length > 0 ) {
-				const people = Dom.el( "div" , { class: "card-body vstack gap-3" } );
-				await People.list( people , answer.accounts );
-				parts.push( Dom.el( "div" , { class: "card" , children: [ people ] } ) );
-			}
-			if ( answer.hashtags.length > 0 ) parts.push( Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: answer.hashtags.map( ( tag ) => Dom.el( "a" , { class: "btn btn-sm btn-outline-secondary" , text: "#" + tag.name , attrs: { href: "/tags/" + encodeURIComponent( tag.name ) } } ) ) } ) );
-			parts.push( ...answer.statuses.map( ( each ) => Posts.kept( each ) ) );
-			if ( own === asked ) found.replaceChildren( ...( parts.length > 0 ? parts : [ this.empty( "search" ) ] ) );
-		};
-		// Another server is asked only when the search is sent, not at each letter.
-		const form = Dom.el( "form" , { class: "d-flex gap-2" , attrs: { role: "search" } , children: [ input , Dom.el( "button" , { class: "btn btn-primary" , text: SocialApi.text( "search_button" ) , attrs: { type: "submit" } } ) ] } );
-		Dom.onSubmit( form , async ( event ) => {
-			event.preventDefault();
-			await run( true );
-		} );
-		Dom.typed( input , () => run( false ) );
-		input.value = query;
-		holder.replaceChildren( form , found );
-		input.focus();
-		if ( query ) run( false );
+		const page = Finder.make();
+		holder.replaceChildren( ...page.parts );
+		page.start();
 	},
 
 	answers( account , done ) {

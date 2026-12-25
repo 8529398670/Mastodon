@@ -76,6 +76,18 @@ Web pages work at every address, whichever instance someone is signed in to.
 Each instance has its own choice on the Federation screen, and its address is
 its name there. Once it has federated, that address cannot be changed.
 
+## Searching
+
+Someone signed in searches every post they may find: all of their own, and the
+public ones of people who let their posts be found. A phrase in quotes is found
+as it is. The Search screen can sort (by age, favourites, boosts or replies),
+narrow by author, dates and media, and export what it found as CSV, JSON or
+text. Someone who is not signed in gets the newest 20 results, without the options
+or the export.
+
+For apps, `GET /api/v2/search` also takes `sort`, `from`, `since`, `until` and
+`only_media`, and answers with `statuses_total`.
+
 ## Import and export
 
 The Import and export screen is for everyone, for their own account:

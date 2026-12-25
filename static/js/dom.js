@@ -274,6 +274,34 @@ const Dom = {
 		}
 	},
 
+	// Copies a string and, if there is any, HTML of the same thing, for whatever
+	// it is pasted into to choose from. Answers whether it worked. The way
+	// without navigator.clipboard is for plain http, as in copy above.
+	async copyText( text , html ) {
+		try {
+			if ( !html ) {
+				await navigator.clipboard.writeText( text );
+				return true;
+			}
+			const as = ( type , value ) => new Blob( [ value ] , { type: type } );
+			await navigator.clipboard.write( [ new ClipboardItem( { "text/plain": as( "text/plain" , text ) , "text/html": as( "text/html" , html ) } ) ] );
+			return true;
+		} catch ( error ) {
+			let done = false;
+			const fill = ( event ) => {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				event.clipboardData.setData( "text/plain" , text );
+				if ( html ) event.clipboardData.setData( "text/html" , html );
+				done = true;
+			};
+			document.addEventListener( "copy" , fill , true );
+			document.execCommand( "copy" );
+			document.removeEventListener( "copy" , fill , true );
+			return done;
+		}
+	},
+
 	// Saves text as a file, for what is better kept than copied.
 	download( name , text ) {
 		const url = URL.createObjectURL( new Blob( [ text ] , { type: "text/plain" } ) );
@@ -747,7 +775,8 @@ const Dom = {
 	},
 
 	// The fixed strategy is what lets the menu out of .table-responsive, which
-	// would otherwise clip it.
+	// would otherwise clip it. The holder's openAt( x , y ) opens the same menu
+	// at a point of the window, for a right click.
 	rowMenu( name , items ) {
 		const label = I18n.get( "ui.more_actions" ).replace( "{name}" , () => name );
 		const toggle = this.el( "button" , {
@@ -764,7 +793,31 @@ const Dom = {
 			} ),
 		} );
 		const holder = this.el( "div" , { class: "dropdown" , children: [ toggle , list ] } );
-		const menu = new bootstrap.Dropdown( toggle , { popperConfig: { strategy: "fixed" } } );
+		let point = null;
+		const place = {
+			contextElement: toggle,
+			getBoundingClientRect: () => ( point ? new DOMRect( point.x , point.y , 0 , 0 ) : toggle.getBoundingClientRect() ),
+		};
+		const menu = new bootstrap.Dropdown( toggle , { reference: place , popperConfig: { strategy: "fixed" } } );
+		// Bootstrap focuses the button as it opens the menu. After a right click
+		// the button may be out of sight, and the page should not jump to it.
+		toggle.focus = () => HTMLElement.prototype.focus.call( toggle , { preventScroll: true } );
+		toggle.addEventListener( "show.bs.dropdown" , () => {
+			// A right click closes no menu by itself.
+			if ( this.openMenu && this.openMenu !== menu ) this.openMenu.hide();
+			this.openMenu = menu;
+		} );
+		toggle.addEventListener( "hidden.bs.dropdown" , () => {
+			if ( this.openMenu === menu ) this.openMenu = null;
+			point = null;
+			list.classList.add( "dropdown-menu-end" );
+		} );
+		holder.openAt = ( x , y ) => {
+			menu.hide();
+			point = { x: x , y: y };
+			list.classList.remove( "dropdown-menu-end" );
+			menu.show();
+		};
 		// Before the item's own click. Dom.confirm hands the focus back to whatever
 		// has it, and the item is about to be hidden. And the press makes the toggle
 		// busy, which Bootstrap takes as disabled and would leave the menu open.

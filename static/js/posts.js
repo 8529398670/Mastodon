@@ -22,7 +22,8 @@ const Posts = {
 		body.append( this.head( shown ) );
 		const inner = [ this.words( shown ) , this.media( shown ) , this.poll( shown , settings.reader ) ].filter( Boolean );
 		body.append( ...this.behind( shown , inner ) );
-		if ( settings.reader ) body.append( this.actions( shown , status , settings ) );
+		body.append( settings.reader ? this.actions( shown , status , settings ) : this.visitorActions( shown ) );
+		this.onRightClick( card );
 		return card;
 	},
 
@@ -187,12 +188,79 @@ const Posts = {
 		] } );
 	},
 
+	// Someone who is not signed in can only copy.
+	visitorActions( status ) {
+		return Dom.el( "div" , { class: "post-actions post-actions-few" , attrs: { role: "group" , "aria-label": SocialApi.text( "actions" ) } , children: [
+			Dom.rowMenu( this.name( status.account ) , this.copies( status ) ),
+		] } );
+	},
+
+	// A right click anywhere on a post opens its menu there. The browser's own
+	// menu still comes with Shift, over selected text, and at a long touch.
+	onRightClick( card ) {
+		let press = null;
+		card.addEventListener( "pointerdown" , ( event ) => {
+			// Asked now: on a Mac the right click itself selects a word.
+			press = { type: event.pointerType , hasSelection: !window.getSelection().isCollapsed };
+		} , true );
+		card.addEventListener( "contextmenu" , ( event ) => {
+			const before = press || { type: event.pointerType , hasSelection: false };
+			press = null;
+			const holder = card.querySelector( ".post-actions .dropdown" );
+			if ( event.shiftKey || before.type === "touch" || before.hasSelection ) return;
+			// The menu's own items, and a menu that is hidden from a viewer.
+			if ( !holder || holder.offsetParent === null || event.target.closest( ".dropdown-menu" ) ) return;
+			event.preventDefault();
+			window.getSelection().removeAllRanges();
+			holder.openAt( event.clientX , event.clientY );
+		} );
+	},
+
+	copies( status ) {
+		const items = [ SocialApi.button( "copy_link" , { run: () => this.copyLink( status ) } ) ];
+		if ( status.content ) {
+			items.unshift(
+				SocialApi.button( "copy" , { run: () => this.copyWords( this.plain( status ) ) } ),
+				SocialApi.button( "copy_formatted" , { run: () => this.copyWords( this.plain( status ) , this.formatted( status ) ) } ),
+			);
+		}
+		return items;
+	},
+
+	async copyWords( text , html ) {
+		if ( await Dom.copyText( text , html ) ) Dom.toast( I18n.get( "ui.copied" ) , "ok" );
+		else App.showError( SocialApi.text( "copy_failed" ) );
+	},
+
+	// The words of a post as plain text, its line breaks kept.
+	plain( status ) {
+		const read = ( node ) => {
+			if ( node.nodeType === Node.TEXT_NODE ) return node.nodeValue;
+			if ( node.nodeName === "BR" ) return "\n";
+			const inner = Array.from( node.childNodes ).map( read ).join( "" );
+			if ( node.nodeName === "LI" ) return "\n" + inner + "\n";
+			return [ "P" , "PRE" , "BLOCKQUOTE" , "UL" , "OL" ].includes( node.nodeName ) ? "\n\n" + inner + "\n\n" : inner;
+		};
+		return read( SocialApi.html( status.content ) ).replace( /\n{3,}/g , "\n\n" ).trim();
+	},
+
+	// The words of a post as HTML that reads the same anywhere: whole
+	// addresses, and nothing only this page's styles understand.
+	formatted( status ) {
+		const holder = Dom.el( "div" );
+		holder.append( SocialApi.html( status.content ) );
+		Dom.all( "*" , holder ).forEach( ( node ) => {
+			const href = node.href;
+			Array.from( node.attributes ).forEach( ( each ) => node.removeAttribute( each.name ) );
+			if ( href ) node.setAttribute( "href" , href );
+		} );
+		return holder.innerHTML;
+	},
+
 	menu( status , act ) {
 		const isOwn = status.account.id === Social.me.id;
 		const who = this.name( status.account );
-		const items = [
-			SocialApi.button( "copy_link" , { run: () => this.copyLink( status ) } ),
-		];
+		const items = this.copies( status );
 		if ( isOwn ) {
 			items.push(
 				SocialApi.button( "edit" , { run: () => this.edit( status ) } ),

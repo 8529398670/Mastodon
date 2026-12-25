@@ -13,8 +13,9 @@ use crate::http::wire::{ Params , token_invalid };
 use crate::models::social::entities::Render;
 use crate::models::social::statuses::{ self , Status , Tag };
 use crate::models::social::visibility::{ Viewer , can_see };
-use crate::models::social::search::{ self , Wanted };
+use crate::models::social::search::{ self , Sort , Wanted };
 use crate::models::social::{ Cx , accounts , unprocessable };
+use crate::time::Time;
 
 const MINUTE: Duration = Duration::from_secs( 60 );
 /// The longest search for words, in characters.
@@ -23,6 +24,11 @@ const LONGEST_QUERY: usize = 100;
 const SHORTEST_QUERY: usize = 2;
 const MOST_WORDS: usize = 8;
 const MOST_FOR_VISITORS: usize = 20;
+/// The most at once for someone signed in. An export asks for this many.
+const MOST_AT_ONCE: usize = 200;
+/// What only someone signed in may narrow or sort by: with these a visitor
+/// could read on past the first results.
+const OPTIONS: [ &str ; 5 ] = [ "from" , "only_media" , "since" , "until" , "sort" ];
 
 /// Someone, or a post, on another server, by its address. Only while
 /// federation is on, and only for someone signed in.
@@ -48,23 +54,23 @@ fn by_address( cx: &Cx , query: &str ) -> Result<Option<Status>> {
 	}
 }
 
-/// The post an address names, or posts with the words.
-fn posts( cx: &Cx , viewer: Viewer , wanted: &Wanted ) -> Result<Vec<Status>> {
+/// The post an address names, or posts with the words, and how many there are.
+fn posts( cx: &Cx , viewer: Viewer , wanted: &Wanted ) -> Result<( Vec<Status> , usize )> {
 	let query = wanted.query;
 	if let Some( found ) = by_address( cx , query )? {
-		return Ok( if can_see( cx.tx , viewer , &found )? { vec![ found ] } else { Vec::new() } );
+		return Ok( if can_see( cx.tx , viewer , &found )? { ( vec![ found ] , 1 ) } else { ( Vec::new() , 0 ) } );
 	}
 	let length = query.chars().count();
 	if length > LONGEST_QUERY {
 		// An address nobody here knows is only not found.
 		if !query.contains( char::is_whitespace ) && query.contains( "://" ) {
-			return Ok( Vec::new() );
+			return Ok( ( Vec::new() , 0 ) );
 		}
 		return Err( unprocessable( format!( "Search for at most {LONGEST_QUERY} characters" ) ).into() );
 	}
 	if viewer.id().is_none() {
 		if length < SHORTEST_QUERY {
-			return Ok( Vec::new() );
+			return Ok( ( Vec::new() , 0 ) );
 		}
 		if query.split_whitespace().count() > MOST_WORDS {
 			return Err( unprocessable( format!( "Search for at most {MOST_WORDS} words" ) ).into() );
@@ -85,7 +91,7 @@ fn take_turn( visitors: &Limiter , address: &str , instance: &str , own: i64 , a
 }
 
 /// Whether someone who is not signed in may search at all, and now.
-fn admit_visitor( c: &Ctx , offset: usize ) -> Result<()> {
+fn admit_visitor( c: &Ctx , wants_more: bool ) -> Result<()> {
 	let config = c.config();
 	let social = &config.social;
 	if !social.public_pages {
@@ -104,10 +110,19 @@ fn admit_visitor( c: &Ctx , offset: usize ) -> Result<()> {
 		}
 		too_many( over.retry_after )
 	} )?;
-	if offset > 0 {
+	if wants_more {
 		return Err( refuse( 401 , "Sign in to see more results" ).code( code::NOT_AUTHENTICATED ).into() );
 	}
 	Ok( () )
+}
+
+/// A time in the query, in Unix seconds.
+fn time( p: &Params , name: &str ) -> Result<Option<i64>> {
+	let Some( text ) = p.filled( name ) else { return Ok( None ) };
+	match Time::parse( text.trim() ) {
+		Some( time ) => Ok( Some( time.unix() ) ),
+		None => Err( unprocessable( format!( "{name} has to be a time, such as 2026-01-31T00:00:00Z" ) ).into() ),
+	}
 }
 
 fn tags( cx: &Cx , query: &str , limit: usize ) -> Result<Vec<Tag>> {
@@ -130,12 +145,18 @@ fn tags( cx: &Cx , query: &str , limit: usize ) -> Result<Vec<Tag>> {
 fn find( c: &Ctx , p: Params ) -> Result<Value> {
 	let query = p.text( "q" ).unwrap_or_default().trim().to_string();
 	let is_visitor = c.actor.borrow().is_none();
-	let most = if is_visitor { MOST_FOR_VISITORS } else { 40 };
+	let most = if is_visitor { MOST_FOR_VISITORS } else { MOST_AT_ONCE };
 	let limit = ( p.number( "limit" ).unwrap_or( 20 ) as usize ).clamp( 1 , most );
-	let offset = p.number( "offset" ).unwrap_or( 0 ).min( 1000 ) as usize;
+	let offset = p.number( "offset" ).unwrap_or( 0 ).min( u64::from( u32::MAX ) ) as usize;
 	if is_visitor {
-		admit_visitor( c , offset )?;
+		admit_visitor( c , offset > 0 || OPTIONS.iter().any( |name| p.filled( name ).is_some() ) )?;
 	}
+	let sort = match p.filled( "sort" ) {
+		Some( name ) => Sort::parse( &name ).ok_or_else( || unprocessable( "No such order" ) )?,
+		None => Sort::default(),
+	};
+	let ( since , until ) = ( time( &p , "since" )? , time( &p , "until" )? );
+	let only_media = p.is( "only_media" );
 	let has_posts = !is_visitor || c.config().social.public_search;
 	let kind = p.filled( "type" );
 	let wants = |name: &str| kind.as_deref().is_none_or( |kind| kind == name );
@@ -155,10 +176,27 @@ fn find( c: &Ctx , p: Params ) -> Result<Value> {
 			}
 			people.drain( ..offset.min( people.len() ) );
 		}
-		let found = match looked {
-			_ if !wants( "statuses" ) || !has_posts => Vec::new(),
-			Some( Found::Status( id ) ) => statuses::seen( cx.tx , viewer , id ).into_iter().collect(),
-			_ => posts( cx , viewer , &Wanted { query: &query , from: p.number( "account_id" ) , limit , offset } )?,
+		let mut from = p.number( "account_id" );
+		let mut is_someone = true;
+		if let Some( name ) = p.filled( "from" ) {
+			from = if name.trim().eq_ignore_ascii_case( "me" ) {
+				viewer.id()
+			} else {
+				accounts::by_acct( cx , &name )?.map( |account| account.id )
+			};
+			is_someone = from.is_some();
+		}
+		let ( found , total ) = match looked {
+			_ if !wants( "statuses" ) || !has_posts || !is_someone => ( Vec::new() , 0 ),
+			Some( Found::Status( id ) ) => {
+				let found: Vec<Status> = statuses::seen( cx.tx , viewer , id ).into_iter().collect();
+				let total = found.len();
+				( found , total )
+			}
+			_ => {
+				let wanted = Wanted { query: &query , from , only_media , since , until , sort , limit , offset };
+				posts( cx , viewer , &wanted )?
+			}
 		};
 		let tags = if wants( "hashtags" ) && offset == 0 { tags( cx , &query , limit )? } else { Vec::new() };
 		let tags: Result<Vec<Value>> = tags.iter().map( |tag| render.tag( tag ) ).collect();
@@ -166,6 +204,8 @@ fn find( c: &Ctx , p: Params ) -> Result<Value> {
 			"accounts": render.accounts( &people )?,
 			"statuses": render.statuses( &found )?,
 			"hashtags": tags?,
+			// Not Mastodon's: how many posts there are in all.
+			"statuses_total": total,
 		} ) )
 	} )
 }

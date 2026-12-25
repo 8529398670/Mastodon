@@ -293,6 +293,7 @@ fn place( cx: &Cx , author: &Account , status: &Status , is_news: bool ) -> Resu
 			parent.replies += 1;
 			Ok( () )
 		} )?;
+		search::changed( cx.tx , parent );
 	}
 	if status.visibility == Visibility::Public && status.reblog_of.is_none() {
 		for tag in &status.tags {
@@ -507,6 +508,7 @@ pub fn remove( cx: &Cx , status: &Status ) -> Result<()> {
 			parent.replies = parent.replies.saturating_sub( 1 );
 			Ok( () )
 		} )?;
+		search::changed( cx.tx , parent );
 	}
 	for name in &status.tags {
 		if let Some( tag ) = tag( cx.tx , name )? {
@@ -602,6 +604,7 @@ fn count( tx: &Tx , mark: Mark , status: u64 , by: i64 ) -> Result<()> {
 		*own = own.saturating_add_signed( by );
 		Ok( () )
 	} )?;
+	search::changed( tx , status );
 	Ok( () )
 }
 
