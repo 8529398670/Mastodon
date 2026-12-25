@@ -93,6 +93,11 @@ pub struct Render<'a> {
 	filters: Filters,
 }
 
+/// The pictures of a profile that has none of its own. Browsers keep them for
+/// a week, so raise `v` whenever the file changes.
+pub const DEFAULT_AVATAR: &str = "/img/avatar.png?v=2";
+pub const DEFAULT_HEADER: &str = "/img/header.png?v=2";
+
 impl<'a> Render<'a> {
 	pub fn new( cx: &Cx<'a> , viewer: Viewer<'a> ) -> Result<Render<'a>> {
 		let filters = match viewer.id() {
@@ -105,14 +110,14 @@ impl<'a> Render<'a> {
 	fn picture( &self , id: u64 , fallback: &str ) -> Result<String> {
 		Ok( match media::get( self.cx.tx , id )?.filter( |_| id != 0 ) {
 			Some( media ) => media_url( &self.cx , &media , false ),
-			None => format!( "{}/img/{fallback}" , self.cx.env.base ),
+			None => format!( "{}{fallback}" , self.cx.env.base ),
 		} )
 	}
 
 	pub fn account( &self , account: &Account ) -> Result<Value> {
 		let cx = &self.cx;
-		let avatar = self.picture( account.avatar , "avatar.png" )?;
-		let header = self.picture( account.header , "header.png" )?;
+		let avatar = self.picture( account.avatar , DEFAULT_AVATAR )?;
+		let header = self.picture( account.header , DEFAULT_HEADER )?;
 		let html = |own: &str| {
 			if account.is_local() { text::to_html( cx.env , own , &[] ) } else { text::clean_html( own ) }
 		};

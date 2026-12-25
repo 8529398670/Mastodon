@@ -7,7 +7,7 @@ use super::{ me , read , viewer , write };
 use crate::errors::Result;
 use crate::http::Ctx;
 use crate::http::wire::Params;
-use crate::models::social::entities::{ Render , maybe_iso };
+use crate::models::social::entities::{ DEFAULT_HEADER , Render , maybe_iso };
 use crate::models::social::{ Account , Mode , accounts , media , notifications , polls };
 
 /// The version of Mastodon whose API this is. Apps decide by it what to offer.
@@ -70,7 +70,7 @@ fn instance_v2( c: &Ctx ) -> Result<Value> {
 			"source_url": config.app.repo,
 			"description": "",
 			"usage": { "users": { "active_month": accounts::count_local( cx.tx )? } },
-			"thumbnail": { "url": format!( "{}/img/header.png" , cx.env.base ) , "blurhash": null , "versions": {} },
+			"thumbnail": { "url": format!( "{}{DEFAULT_HEADER}" , cx.env.base ) , "blurhash": null , "versions": {} },
 			"icon": [],
 			"languages": [ "en" ],
 			"configuration": configuration( c , cx.env.mode ),
@@ -110,7 +110,7 @@ fn instance_v1( c: &Ctx ) -> Result<Value> {
 				"status_count": statuses,
 				"domain_count": crate::federation::servers::count( cx.tx )?,
 			},
-			"thumbnail": format!( "{}/img/header.png" , cx.env.base ),
+			"thumbnail": format!( "{}{DEFAULT_HEADER}" , cx.env.base ),
 			"languages": [ "en" ],
 			"registrations": false,
 			"approval_required": true,
