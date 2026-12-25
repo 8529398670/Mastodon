@@ -942,6 +942,9 @@ a.post-time:hover { text-decoration: underline; }
 .post-action:hover { color: var(--app-link); }
 .post-action:disabled { opacity: 0.4; border-color: transparent; }
 .post-action-on { color: var(--app-second-text); }
+/* The B91 switch on the new post form: outlined while off, filled while on. */
+.b91-mark { padding: 0.2rem 0.3rem; border: 1.5px solid currentColor; border-radius: 0.3rem; font-size: 0.75rem; font-weight: 700; line-height: 1; letter-spacing: 0.02em; }
+.post-action-on .b91-mark { border-color: var(--app-second-text); background: var(--app-second-text); color: var(--app-surface); }
 .post-tabs { gap: var(--app-space-1); flex-wrap: nowrap; overflow-x: auto; }
 .post-tabs .nav-link { white-space: nowrap; }
 .thread-answers { padding-left: var(--app-space-4); border-left: 2px solid var(--app-border); }

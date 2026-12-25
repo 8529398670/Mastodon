@@ -189,7 +189,7 @@ const People = {
 		} );
 		const buttons = [];
 		if ( isOwn ) {
-			buttons.push( SocialApi.button( "edit_profile" , { run: () => this.edit() } ) );
+			buttons.push( Dom.el( "a" , { class: "btn btn-sm btn-outline-secondary" , text: SocialApi.text( "edit_profile" ) , attrs: { href: "/profile-settings" } } ) );
 		} else if ( Social.me.id ) {
 			buttons.push( this.followButton( account , relationship , redraw ) );
 			buttons.push( Dom.rowMenu( Posts.name( account ) , this.menu( account , { relationship: relationship , done: redraw } ) ) );
@@ -223,44 +223,74 @@ const People = {
 		] } );
 	},
 
-	async edit() {
-		const me = Social.me;
+	// The Profile settings screen: everything about one's own account that
+	// other people see, and how one's new posts start out.
+	async settings( holder ) {
+		const me = Social.me = await SocialApi.get( "/api/v1/accounts/verify_credentials" );
 		const own = me.source;
-		const fields = [
-			{ name: "display_name" , label: SocialApi.text( "profile_name" ) , value: me.display_name , maxLength: 30 },
-			{ name: "note" , label: SocialApi.text( "profile_note" ) , value: own.note , maxLength: 500 },
-			{ name: "avatar" , label: SocialApi.text( "profile_avatar" ) , type: "file" },
-			{ name: "header" , label: SocialApi.text( "profile_header" ) , type: "file" },
-			{ name: "locked" , label: SocialApi.text( "profile_locked" ) , type: "checkbox" , value: me.locked , help: SocialApi.text( "profile_locked_help" ) },
-			{ name: "discoverable" , label: SocialApi.text( "profile_discoverable" ) , type: "checkbox" , value: me.discoverable },
-			{ name: "indexable" , label: SocialApi.text( "profile_indexable" ) , type: "checkbox" , value: me.indexable , help: SocialApi.text( "profile_indexable_help" ) },
-			{ name: "bot" , label: SocialApi.text( "profile_bot" ) , type: "checkbox" , value: me.bot },
-			{ name: "privacy" , label: SocialApi.text( "profile_privacy" ) , type: "select" , value: own.privacy , options: [ "public" , "unlisted" , "private" ].map( ( value ) => ( { value: value , label: SocialApi.text( "visibility_" + value ) } ) ) },
-			{ name: "b91_button" , label: SocialApi.text( "profile_b91" ) , type: "checkbox" , value: own.b91_button , help: SocialApi.text( "profile_b91_help" ) },
-		];
-		[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
+		const extra = [ 0 , 1 , 2 , 3 ].flatMap( ( index ) => {
 			const field = own.fields[ index ] || { name: "" , value: "" };
-			fields.push( { name: "label" + index , label: SocialApi.text( "profile_field_label" , { number: index + 1 } ) , value: field.name , maxLength: 255 } );
-			fields.push( { name: "content" + index , label: SocialApi.text( "profile_field_content" , { number: index + 1 } ) , value: field.value , maxLength: 255 } );
+			return [
+				{ name: "label" + index , label: SocialApi.text( "profile_field_label" , { number: index + 1 } ) , value: field.name , maxLength: 255 },
+				{ name: "content" + index , label: SocialApi.text( "profile_field_content" , { number: index + 1 } ) , value: field.value , maxLength: 255 },
+			];
 		} );
-		const saved = await Dom.form( {
-			title: SocialApi.text( "edit_profile" ),
-			fields: fields,
-			save: async ( values ) => {
-				const form = new FormData();
-				[ "display_name" , "note" , "locked" , "discoverable" , "indexable" , "bot" ].forEach( ( name ) => form.append( name , values[ name ] ) );
-				form.append( "source[privacy]" , values.privacy );
-				form.append( "source[b91_button]" , values.b91_button );
-				[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
-					form.append( "fields_attributes[" + index + "][name]" , values[ "label" + index ] );
-					form.append( "fields_attributes[" + index + "][value]" , values[ "content" + index ] );
-				} );
-				Dom.all( "#form-modal-fields input[type=file]" ).forEach( ( input , index ) => {
-					if ( input.files[ 0 ] ) form.append( index === 0 ? "avatar" : "header" , input.files[ 0 ] );
-				} );
-				Social.me = await SocialApi.changeProfile( form );
-			},
+		const groups = [
+			[ "profile_group_about" , [
+				{ name: "display_name" , label: SocialApi.text( "profile_name" ) , value: me.display_name , maxLength: 30 },
+				{ name: "note" , label: SocialApi.text( "profile_note" ) , value: own.note , maxLength: 500 },
+				{ name: "avatar" , label: SocialApi.text( "profile_avatar" ) , type: "file" },
+				{ name: "header" , label: SocialApi.text( "profile_header" ) , type: "file" },
+			] ],
+			[ "profile_group_posting" , [
+				{ name: "privacy" , label: SocialApi.text( "profile_privacy" ) , type: "select" , value: own.privacy , options: [ "public" , "unlisted" , "private" ].map( ( value ) => ( { value: value , label: SocialApi.text( "visibility_" + value ) } ) ) },
+				{ name: "b91_button" , label: SocialApi.text( "profile_b91" ) , type: "checkbox" , value: own.b91_button , help: SocialApi.text( "profile_b91_help" ) },
+			] ],
+			[ "profile_group_privacy" , [
+				{ name: "locked" , label: SocialApi.text( "profile_locked" ) , type: "checkbox" , value: me.locked , help: SocialApi.text( "profile_locked_help" ) },
+				{ name: "discoverable" , label: SocialApi.text( "profile_discoverable" ) , type: "checkbox" , value: me.discoverable },
+				{ name: "indexable" , label: SocialApi.text( "profile_indexable" ) , type: "checkbox" , value: me.indexable , help: SocialApi.text( "profile_indexable_help" ) },
+				{ name: "bot" , label: SocialApi.text( "profile_bot" ) , type: "checkbox" , value: me.bot },
+			] ],
+			[ "profile_group_extra" , extra ],
+		];
+		const built = [];
+		const cards = groups.map( ( [ heading , fields ] ) => {
+			const made = fields.map( ( field ) => Dom.formField( field , "profile-settings-" + field.name ) );
+			built.push( ...made );
+			return Dom.el( "section" , { class: "card" , children: [ Dom.el( "div" , { class: "card-body vstack gap-3" , children: [
+				Dom.el( "h3" , { class: "card-title mb-0" , text: SocialApi.text( heading ) } ),
+				...made.map( ( item ) => item.element ),
+			] } ) ] } );
 		} );
-		if ( saved ) Nav.render();
+		const read = () => Object.fromEntries( built.map( ( item ) => [ item.name , item.read() ] ) );
+		const form = Dom.el( "form" , { class: "vstack gap-3 profile-settings" , attrs: { autocomplete: "off" , "data-write": "" } , children: [
+			...cards,
+			Dom.el( "div" , { children: [ Dom.el( "button" , { class: "btn btn-primary" , text: SocialApi.text( "save" ) , attrs: { type: "submit" } } ) ] } ),
+		] } );
+		const before = JSON.stringify( read() );
+		form.isDirty = () => JSON.stringify( read() ) !== before;
+		Dom.onSubmit( form , async ( event ) => {
+			event.preventDefault();
+			const values = read();
+			const sent = new FormData();
+			[ "display_name" , "note" , "locked" , "discoverable" , "indexable" , "bot" ].forEach( ( name ) => sent.append( name , values[ name ] ) );
+			sent.append( "source[privacy]" , values.privacy );
+			sent.append( "source[b91_button]" , values.b91_button );
+			[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
+				sent.append( "fields_attributes[" + index + "][name]" , values[ "label" + index ] );
+				sent.append( "fields_attributes[" + index + "][value]" , values[ "content" + index ] );
+			} );
+			[ "avatar" , "header" ].forEach( ( name ) => {
+				const file = form.querySelector( "#profile-settings-" + name ).files[ 0 ];
+				if ( file ) sent.append( name , file );
+			} );
+			await SocialApi.attempt( async () => {
+				Social.me = await SocialApi.changeProfile( sent );
+				Dom.toast( SocialApi.text( "profile_saved" ) , "ok" );
+				if ( form.isConnected ) await this.settings( holder );
+			} );
+		} );
+		holder.replaceChildren( form );
 	},
 };

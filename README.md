@@ -26,8 +26,8 @@ they are open; there are no push notifications.
 
 ## Base91 posts
 
-Anyone can switch on a B91 icon on their new post form under **Edit
-profile**. While it is on, the words of a post are encoded with Base91 and
+Anyone can switch on a B91 icon on their new post form, on the
+**Profile settings** screen. While it is on, the words of a post are encoded with Base91 and
 then Base64 in the browser before they are sent, as `mastodon-post` in
 Base91EncoderDecoder does. The character count is that of the encoded text.
 Content warnings, polls and replies are not encoded.

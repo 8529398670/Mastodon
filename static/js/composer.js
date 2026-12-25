@@ -82,14 +82,14 @@ const Composer = {
 		if ( !editing ) tools.push( tool( "bar-chart" , "add_poll" , () => { poll.element.hidden = !poll.element.hidden; } ) );
 		// Not on a reply: encoding would hide the names it is addressed to.
 		if ( !editing && !replyTo && Social.me.source && Social.me.source.b91_button ) {
-			const b91 = tool( "file-binary" , "b91_label" , () => {
+			const b91 = tool( "" , "b91_label" , () => {
 				state.b91 = !state.b91;
 				b91.setAttribute( "aria-pressed" , String( state.b91 ) );
 				b91.classList.toggle( "post-action-on" , state.b91 );
-				b91.replaceChildren( SocialApi.icon( state.b91 ? "file-binary-fill" : "file-binary" ) );
 				count();
 			} );
 			b91.setAttribute( "aria-pressed" , "false" );
+			b91.replaceChildren( Dom.el( "span" , { class: "b91-mark" , text: "B91" , attrs: { "aria-hidden": "true" } } ) );
 			tools.push( b91 );
 		}
 		if ( !editing ) tools.push( visibility );

@@ -12,7 +12,7 @@ const Social = {
 	// Only on a public page: whether its visitor may search posts.
 	canVisitorsSearch: false,
 
-	screens: [ "home" , "local" , "notifications" , "direct" , "search" , "people" , "bookmarks" , "favourites" , "lists" , "filters" , "profile" , "post" , "tag" , "list" ],
+	screens: [ "home" , "local" , "notifications" , "direct" , "search" , "people" , "bookmarks" , "favourites" , "lists" , "filters" , "profile-settings" , "profile" , "post" , "tag" , "list" ],
 
 	// Addresses that hold a name or an id: nav.js asks which screen they are.
 	viewFor( path ) {
@@ -42,7 +42,7 @@ const Social = {
 		this.screens.forEach( ( name ) => Dom.show( this.view( name ) , true ) );
 		Dom.show( this.view( "federated" ) , this.profile.federates );
 		Nav.fallback = "home";
-		Fresh.holdWhile( () => Dom.all( ".composer" ).some( ( form ) => form.isDirty && form.isDirty() ) );
+		Fresh.holdWhile( () => Dom.all( ".composer, .profile-settings" ).some( ( form ) => form.isDirty && form.isDirty() ) );
 		await this.countUnread();
 		this.listen();
 		if ( me.auth === "session" && !me.viewing ) {
@@ -122,6 +122,7 @@ const Social = {
 				case "list": await this.list( holder , last ); break;
 				case "lists": await this.lists( holder ); break;
 				case "filters": await this.filters( holder ); break;
+				case "profile-settings": await People.settings( holder ); break;
 				case "notifications": await this.notifications( holder ); break;
 				case "direct": await this.direct( holder ); break;
 				case "search": this.search( holder ); break;
