@@ -36,6 +36,7 @@ mod security;
 mod server;
 mod social;
 mod time;
+mod tint;
 
 use std::process::ExitCode;
 

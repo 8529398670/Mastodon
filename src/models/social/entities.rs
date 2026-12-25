@@ -17,6 +17,7 @@ use super::visibility::{ Viewer , can_see };
 use super::{ Cx , timelines };
 use crate::errors::Result;
 use crate::time::Time;
+use crate::tint;
 
 /// A time as every app reads it, always with thousandths.
 pub fn iso( at: Time ) -> String {
@@ -116,8 +117,13 @@ impl<'a> Render<'a> {
 
 	pub fn account( &self , account: &Account ) -> Result<Value> {
 		let cx = &self.cx;
-		let avatar = self.picture( account.avatar , DEFAULT_AVATAR )?;
-		let header = self.picture( account.header , DEFAULT_HEADER )?;
+		let ( avatar , header ) = if account.color.is_empty() {
+			( DEFAULT_AVATAR.to_string() , DEFAULT_HEADER.to_string() )
+		} else {
+			( tint::avatar_path( &account.color ) , tint::header_path( &account.color ) )
+		};
+		let avatar = self.picture( account.avatar , &avatar )?;
+		let header = self.picture( account.header , &header )?;
 		let html = |own: &str| {
 			if account.is_local() { text::to_html( cx.env , own , &[] ) } else { text::clean_html( own ) }
 		};
@@ -180,6 +186,7 @@ impl<'a> Render<'a> {
 			"hide_collections": false,
 			"indexable": !account.hidden_from_search,
 			"b91_button": account.b91_button,
+			"color": if account.color.is_empty() { tint::DEFAULT_COLOR } else { &account.color },
 		} );
 		let ( role , name ) = if is_moderator { ( "3" , "Admin" ) } else { ( "-99" , "" ) };
 		out[ "role" ] = json!( {

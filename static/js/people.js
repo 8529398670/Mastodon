@@ -241,6 +241,8 @@ const People = {
 				{ name: "note" , label: SocialApi.text( "profile_note" ) , value: own.note , maxLength: 500 },
 				{ name: "avatar" , label: SocialApi.text( "profile_avatar" ) , type: "file" },
 				{ name: "header" , label: SocialApi.text( "profile_header" ) , type: "file" },
+				{ name: "color" , label: SocialApi.text( "profile_color" ) , type: "color" , value: own.color , help: SocialApi.text( "profile_color_help" ),
+					reset: { label: SocialApi.text( "profile_color_reset" ) , value: "#90959c" } },
 			] ],
 			[ "profile_group_posting" , [
 				{ name: "privacy" , label: SocialApi.text( "profile_privacy" ) , type: "select" , value: own.privacy , options: [ "public" , "unlisted" , "private" ].map( ( value ) => ( { value: value , label: SocialApi.text( "visibility_" + value ) } ) ) },
@@ -277,6 +279,7 @@ const People = {
 			[ "display_name" , "note" , "locked" , "discoverable" , "indexable" , "bot" ].forEach( ( name ) => sent.append( name , values[ name ] ) );
 			sent.append( "source[privacy]" , values.privacy );
 			sent.append( "source[b91_button]" , values.b91_button );
+			sent.append( "source[color]" , values.color );
 			[ 0 , 1 , 2 , 3 ].forEach( ( index ) => {
 				sent.append( "fields_attributes[" + index + "][name]" , values[ "label" + index ] );
 				sent.append( "fields_attributes[" + index + "][value]" , values[ "content" + index ] );

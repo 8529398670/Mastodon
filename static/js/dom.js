@@ -614,9 +614,19 @@ const Dom = {
 		if ( field.min != null ) input.min = field.min;
 		if ( field.max != null ) input.max = field.max;
 		if ( field.value != null ) input.value = field.value;
+		// A color, with a button back to field.reset (its label and value).
+		let control = input;
+		if ( type === "color" ) {
+			input.classList.add( "form-control-color" );
+			control = this.el( "div" , { class: "d-flex align-items-center gap-2" , children: [ input ] } );
+			if ( field.reset ) {
+				control.append( this.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: field.reset.label , attrs: { type: "button" },
+					on: { click: () => { input.value = field.reset.value; } } } ) );
+			}
+		}
 		return {
 			name: field.name,
-			element: assemble( [ this.el( "label" , { class: "form-label" , text: field.label , attrs: { for: id } } ) , input ] ),
+			element: assemble( [ this.el( "label" , { class: "form-label" , text: field.label , attrs: { for: id } } ) , control ] ),
 			read: () => {
 				if ( type === "number" ) return input.value === "" ? null : Number( input.value );
 				return type === "select" ? input.value : input.value.trim();

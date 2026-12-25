@@ -18,6 +18,8 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use include_dir::{ Dir , include_dir };
 
+use crate::tint;
+
 /// The frontend, which the scaffolder copies into the project.
 static EMBEDDED: Dir = include_dir!( "$CARGO_MANIFEST_DIR/static" );
 
@@ -142,7 +144,10 @@ impl Assets {
 		let name = match name {
 			Some( name ) => name,
 			None if page == "robots.txt" => return Some( robots( conditions ) ),
-			None => return None,
+			None => {
+				let made = tint::file( request_path , || self.read_resolved( "img/avatar.png" ) )?;
+				return Some( binary_reply( request_path , made ) );
+			}
 		};
 		let body = self.read_resolved( &name )?;
 		if is_text( &name ) {

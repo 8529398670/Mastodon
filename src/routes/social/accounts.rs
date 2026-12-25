@@ -97,6 +97,7 @@ fn update_credentials( c: &Ctx , p: Params ) -> Result<Value> {
 		default_sensitive: source.flag( "sensitive" ),
 		default_language: source.text( "language" ),
 		b91_button: source.flag( "b91_button" ),
+		color: source.text( "color" ),
 	};
 	write( c , |cx| {
 		let account = accounts::change( cx , own , changes )?;

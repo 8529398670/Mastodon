@@ -10,6 +10,7 @@ use crate::errors::{ Result , conflict , invalid };
 use crate::federation::outbox;
 use crate::models::{ User , users };
 use crate::time::Time;
+use crate::tint;
 
 pub const MAX_NAME: usize = 30;
 pub const MAX_DISPLAY_NAME: usize = 30;
@@ -63,6 +64,9 @@ pub struct Account {
 	pub default_language: String,
 	/// They asked for the B91 icon on the new post form.
 	pub b91_button: bool,
+	/// Behind the banner and picture of someone who uploaded none, `#rrggbb`.
+	/// Empty for the default gray.
+	pub color: String,
 
 	// Someone on another server.
 	pub uri: String,
@@ -263,6 +267,8 @@ pub struct Changes {
 	pub default_sensitive: Option<bool>,
 	pub default_language: Option<String>,
 	pub b91_button: Option<bool>,
+	/// Empty for the default.
+	pub color: Option<String>,
 }
 
 pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
@@ -277,6 +283,14 @@ pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
 	if over( &changes.note , MAX_NOTE ) {
 		return Err( too_long( "Note" , MAX_NOTE ).into() );
 	}
+	let color = match changes.color.as_deref().map( str::trim ) {
+		None => None,
+		Some( "" | tint::DEFAULT_COLOR ) => Some( String::new() ),
+		Some( text ) => Some(
+			tint::parse( text )
+				.ok_or_else( || unprocessable( "Validation failed: a color is written like #3a6ea5" ) )?,
+		),
+	};
 	let fields = match changes.fields {
 		Some( fields ) => {
 			let fields: Vec<Field> = fields
@@ -324,6 +338,9 @@ pub fn change( cx: &Cx , id: u64 , changes: Changes ) -> Result<Account> {
 		account.default_visibility = changes.default_visibility.unwrap_or( account.default_visibility );
 		account.default_sensitive = changes.default_sensitive.unwrap_or( account.default_sensitive );
 		account.b91_button = changes.b91_button.unwrap_or( account.b91_button );
+		if let Some( color ) = color {
+			account.color = color;
+		}
 		Ok( () )
 	} )?;
 	for media in dropped {
@@ -389,7 +406,9 @@ pub fn bury( tx: &Tx , id: u64 ) -> Result<()> {
 
 #[cfg( test )]
 mod tests {
+	use super::super::entities::Render;
 	use super::super::test_support::Town;
+	use super::super::visibility::Viewer;
 	use super::*;
 	use crate::models::Role;
 	use crate::models::credentials::test_support::account;
@@ -411,6 +430,29 @@ mod tests {
 				.map( |found| found.is_some() ) )
 		} );
 		assert_eq!( found , [ true , true , false ] );
+	}
+
+	#[test]
+	fn a_color_is_checked_and_shown_until_there_is_a_picture() {
+		let town = Town::new();
+		let ann = town.person( "ann" );
+		let set = |color: &str| {
+			let changes = Changes { color: Some( color.into() ) , ..Changes::default() };
+			town.write( |cx| change( cx , ann.id , changes ) )
+		};
+		let shown = |account: &Account| {
+			town.read( |cx| Render::new( cx , Viewer::Account( ann.id ) )?.account( account ) )
+		};
+		let blue = set( "#3A6EA5" ).unwrap();
+		let json = shown( &blue );
+		assert!( json[ "header" ].as_str().unwrap().ends_with( "/img/header-3a6ea5.png" ) );
+		assert!( json[ "avatar" ].as_str().unwrap().ends_with( "/img/avatar-3a6ea5.png" ) );
+		assert!( set( "blue" ).is_err() );
+		for plain in [ tint::DEFAULT_COLOR , "" ] {
+			let gray = set( plain ).unwrap();
+			assert_eq!( gray.color , "" );
+			assert!( shown( &gray )[ "header" ].as_str().unwrap().contains( "/img/header.png" ) );
+		}
 	}
 
 	#[test]

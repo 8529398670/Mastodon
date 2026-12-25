@@ -33,6 +33,12 @@ it: add this server's name, without `https://`, in the extension's settings.
 Nothing is posted until **Post** is pressed. Someone who is signed out signs in
 first and then finds the text waiting.
 
+## Profile colors
+
+Someone without a header or picture of their own gets a plain gray one. They
+can pick another color on the **Profile settings** screen. The server draws
+both pictures in it (`/img/header-3a6ea5.png`), so phone apps show it too.
+
 ## Base91 posts
 
 Anyone can switch on a B91 icon on their new post form, on the
