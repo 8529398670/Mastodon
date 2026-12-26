@@ -12,6 +12,7 @@ const Composer = {
 
 	// options.replyTo: the post answered. options.editing: the post changed,
 	// with its text. options.text: what a new post starts with.
+	// options.rows: how tall the box starts, 3 lines unless said.
 	// options.done( status ) runs after, with null for Cancel.
 	make( options ) {
 		const editing = options.editing;
@@ -19,7 +20,7 @@ const Composer = {
 		const id = "compose-" + Math.random().toString( 36 ).slice( 2 );
 		const state = { files: editing ? editing.media_attachments.slice() : [] , poll: false , waiting: 0 , b91: false };
 
-		const text = Dom.el( "textarea" , { class: "form-control" , attrs: { id: id , rows: "3" , placeholder: SocialApi.text( replyTo ? "reply_placeholder" : "compose_placeholder" ) } } );
+		const text = Dom.el( "textarea" , { class: "form-control" , attrs: { id: id , rows: String( options.rows || 3 ) , placeholder: SocialApi.text( replyTo ? "reply_placeholder" : "compose_placeholder" ) } } );
 		let start = editing ? editing.text : replyTo ? this.opening( replyTo ) : options.text || "";
 		text.value = start;
 		const warning = Dom.el( "input" , { class: "form-control" , attrs: { type: "text" , maxlength: "200" , "aria-label": SocialApi.text( "warning_label" ) , placeholder: SocialApi.text( "warning_label" ) } } );

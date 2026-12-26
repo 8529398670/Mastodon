@@ -50,14 +50,18 @@ const Authorize = {
 			if ( error.message === "other_instance" ) {
 				Dom.show( Dom.get( "authorize" ) , false );
 				this.signIn();
+			} else if ( error.payload && error.payload.code === "session_only" ) {
+				// An API key's link opened this session: they need another one.
+				Dom.show( Dom.get( "authorize" ) , false );
+				this.signIn( "authorize.key_session_body" );
 			} else this.stop( error.message );
 		}
 		return true;
 	},
 
-	signIn() {
+	signIn( body ) {
 		this.keep();
-		this.showSignIn( "authorize.sign_in_body" );
+		this.showSignIn( body || "authorize.sign_in_body" );
 	},
 
 	// The signed-out page, with a place to paste a login link. Also for /share.

@@ -1229,6 +1229,7 @@ welcome:
 authorize:
   sign_in_heading: "Sign in to continue"
   sign_in_body: "An app wants to use your account here. Paste a login link, or sign in with your password if you have one. You will come straight back to the app."
+  key_session_body: "The link you signed in with came from an API key (ProjectPortal's links do), and an app cannot be let in with one. Paste a login link made on the server itself with docker/login.sh, or sign in with your password if you have one. You will come straight back to the app."
   link_label: "Login link"
   link_button: "Continue"
   bad_link: "That is not a login link. It looks like https://…/login/…"

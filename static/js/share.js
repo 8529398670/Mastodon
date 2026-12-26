@@ -51,6 +51,8 @@ const Share = {
 	show( holder ) {
 		holder.replaceChildren( Composer.make( {
 			text: this.text(),
+			// Room for a whole post of 500 characters on a phone.
+			rows: 14,
 			// In place of this address, so Back does not offer the same post again.
 			done: ( status ) => {
 				window.history.replaceState( null , "" , SocialApi.postPath( status ) );

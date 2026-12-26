@@ -72,6 +72,9 @@ fn asked( tx: &crate::db::Tx , input: &AskAppIn ) -> Result<Asked> {
 	errors = [ 409 ],
 )]
 fn ask( c: &Ctx , input: AskAppIn ) -> Result<AskedApp> {
+	// Refused here as well as in grant, so the page can ask for another link
+	// before it offers Allow.
+	own_session_only( c )?;
 	at_its_instance( c )?;
 	let user = c.user_id()?;
 	c.store()?.read( |tx| {
