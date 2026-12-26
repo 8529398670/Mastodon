@@ -64,6 +64,8 @@ impl Marks {
 #[derive( Debug , Clone , Copy , Default , PartialEq , Eq )]
 pub struct Ended {
 	pub sessions: usize,
+	/// Phone apps signed out.
+	pub apps: usize,
 	pub login_links: usize,
 	pub challenges: usize,
 	pub api_keys: usize,
@@ -75,6 +77,7 @@ pub struct Ended {
 impl AddAssign for Ended {
 	fn add_assign( &mut self , other: Ended ) {
 		self.sessions += other.sessions;
+		self.apps += other.apps;
 		self.login_links += other.login_links;
 		self.challenges += other.challenges;
 		self.api_keys += other.api_keys;
@@ -85,8 +88,8 @@ impl AddAssign for Ended {
 }
 
 /// Ends everything the given keys made, and every key they minted, down the
-/// chain (KEY-22): their unused login links, the sessions those opened,
-/// pending two-factor challenges, invite links; the keys themselves are
+/// chain (KEY-22): their unused login links, the sessions those opened, the
+/// apps those sessions let in, pending two-factor challenges, invite links; the keys themselves are
 /// revoked. The keys named are not touched.
 pub fn void_made_by( tx: &Tx , key_ids: &[ String ] ) -> Result<Ended> {
 	let mut ended = Ended::default();
@@ -95,6 +98,7 @@ pub fn void_made_by( tx: &Tx , key_ids: &[ String ] ) -> Result<Ended> {
 	while let Some( key_id ) = queue.pop() {
 		ended.login_links += login_tokens::delete_unused_made_by_key( tx , &key_id )?;
 		ended.sessions += sessions::end_made_by_key( tx , &key_id )?;
+		ended.apps += super::social::oauth::end_made_by_key( tx , &key_id )?;
 		ended.challenges += super::two_factor::delete_challenges_made_by_key( tx , &key_id )?;
 		ended.invite_links += super::invite_links::switch_off_made_by_key( tx , &key_id )?;
 		for child in api_keys::revoke_minted_by( tx , &key_id )? {

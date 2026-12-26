@@ -11,7 +11,6 @@ use crate::http::wire::{ self , Params };
 use crate::logs::Kind;
 use crate::models::social::accounts;
 use crate::models::social::oauth::{ self , Asked , AskedIn , OUT_OF_BAND , OauthApp , SCOPES , Token };
-use crate::routes::account::own_session_only;
 
 #[schema]
 pub struct AskAppIn {
@@ -72,9 +71,6 @@ fn asked( tx: &crate::db::Tx , input: &AskAppIn ) -> Result<Asked> {
 	errors = [ 409 ],
 )]
 fn ask( c: &Ctx , input: AskAppIn ) -> Result<AskedApp> {
-	// Refused here as well as in grant, so the page can ask for another link
-	// before it offers Allow.
-	own_session_only( c )?;
 	at_its_instance( c )?;
 	let user = c.user_id()?;
 	c.store()?.read( |tx| {
@@ -135,9 +131,9 @@ fn back_to( uri: &str , pairs: &[ ( &str , &str ) ] ) -> Result<String> {
 	errors = [ 409 ],
 )]
 fn grant( c: &Ctx , input: GrantAppIn ) -> Result<GrantedApp> {
-	// An app keeps its token for good, so a session that a key opened may not
-	// make one (KEY-17).
-	own_session_only( c )?;
+	// A session that a key's login link opened may let an app in, and the app
+	// is signed out when that key ends (KEY-22).
+	let minted_by_key = c.actor()?.by().key().to_string();
 	at_its_instance( c )?;
 	let user = c.user_id()?;
 	let state = input.state.clone().unwrap_or_default();
@@ -157,7 +153,7 @@ fn grant( c: &Ctx , input: GrantAppIn ) -> Result<GrantedApp> {
 		if accounts::of_user( tx , user )?.is_none() {
 			return Err( forbidden( "no_profile" , "Choose your name on this server first" ).into() );
 		}
-		let code = oauth::grant( tx , &asked , user )?;
+		let code = oauth::grant( tx , &asked , user , &minted_by_key )?;
 		Ok( ( asked , code ) )
 	} )?;
 	if input.allow {
@@ -232,7 +228,7 @@ fn token( c: &Ctx , p: Params ) -> Result<Value> {
 				if !wanted.iter().all( |scope| held.allows( scope ) ) {
 					return Ok( Err( oauth_error( 400 , "invalid_scope" , "The app registered for less." ) ) );
 				}
-				Ok( Ok( oauth::issue( tx , &app , 0 , wanted )? ) )
+				Ok( Ok( oauth::issue( tx , &app , 0 , wanted , "" )? ) )
 			}
 			_ => Ok( Err( oauth_error(
 				400,

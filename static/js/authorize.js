@@ -50,18 +50,14 @@ const Authorize = {
 			if ( error.message === "other_instance" ) {
 				Dom.show( Dom.get( "authorize" ) , false );
 				this.signIn();
-			} else if ( error.payload && error.payload.code === "session_only" ) {
-				// An API key's link opened this session: they need another one.
-				Dom.show( Dom.get( "authorize" ) , false );
-				this.signIn( "authorize.key_session_body" );
 			} else this.stop( error.message );
 		}
 		return true;
 	},
 
-	signIn( body ) {
+	signIn() {
 		this.keep();
-		this.showSignIn( body || "authorize.sign_in_body" );
+		this.showSignIn( "authorize.sign_in_body" );
 	},
 
 	// The signed-out page, with a place to paste a login link. Also for /share.
@@ -105,6 +101,12 @@ const Authorize = {
 			try {
 				const given = await Api.post( "/api/social/authorize" , Object.assign( { allow: allow , state: query.get( "state" ) || "" } , asked ) );
 				if ( given.redirect ) {
+					// A phone may not open an app by itself: the button is for then.
+					Dom.text( Dom.get( "authorize-return-text" ) , I18n.get( allow ? "authorize.return_allowed" : "authorize.return_denied" ).replace( "{app}" , () => app.name ) );
+					Dom.text( Dom.get( "authorize-return-link" ) , I18n.get( "authorize.return_link" ).replace( "{app}" , () => app.name ) );
+					Dom.get( "authorize-return-link" ).setAttribute( "href" , given.redirect );
+					Dom.show( Dom.get( "authorize-ask" ) , false );
+					Dom.show( Dom.get( "authorize-return" ) , true );
 					window.location.href = given.redirect;
 					return;
 				}

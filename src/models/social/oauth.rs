@@ -2,14 +2,15 @@
 //! and the token it keeps (RFC 6749, RFC 7636).
 //!
 //! A token is not an API key. It works for the app API alone, for what its
-//! scopes say, and dies with its account.
+//! scopes say, and dies with its account, or with the API key whose login link
+//! opened the session that allowed it.
 
 use serde::{ Deserialize , Serialize };
 
 use crate::db::{ OAUTH_APPS , OAUTH_CODES , OAUTH_TOKENS , Tx };
 use crate::encryption::{ self , random_token };
 use crate::errors::{ Refusal , Result , not_found , refuse };
-use crate::models::{ User , users };
+use crate::models::{ User , api_keys , users };
 use crate::time::Time;
 
 /// Where an app that cannot be sent back to has the code shown instead.
@@ -77,6 +78,7 @@ struct Code {
 	/// The S256 challenge, or empty.
 	challenge: String,
 	expires_at: Option<Time>,
+	minted_by_key: String,
 }
 
 #[derive( Debug , Clone , Default , Serialize , Deserialize )]
@@ -92,6 +94,9 @@ pub struct Token {
 	pub scopes: Vec<String>,
 	pub created_at: Option<Time>,
 	pub last_used_at: Option<Time>,
+	/// The API key whose login link opened the session that let the app in, or
+	/// empty. The token works only while that key does (KEY-22).
+	pub minted_by_key: String,
 }
 
 impl Token {
@@ -243,7 +248,8 @@ pub fn check( tx: &Tx , asked: &AskedIn ) -> Result<Asked> {
 }
 
 /// The person said yes: a code for the app, good once and for five minutes.
-pub fn grant( tx: &Tx , asked: &Asked , user_id: u64 ) -> Result<String> {
+/// `minted_by_key` is the key behind their session, or empty.
+pub fn grant( tx: &Tx , asked: &Asked , user_id: u64 , minted_by_key: &str ) -> Result<String> {
 	let code = random_token::<32>();
 	let record = Code {
 		app_id: asked.app.id.clone(),
@@ -252,6 +258,7 @@ pub fn grant( tx: &Tx , asked: &Asked , user_id: u64 ) -> Result<String> {
 		scopes: asked.scopes.clone(),
 		challenge: asked.challenge.clone(),
 		expires_at: Some( Time::now().plus_seconds( CODE_SECONDS ) ),
+		minted_by_key: minted_by_key.to_string(),
 	};
 	tx.put( OAUTH_CODES , encryption::hash_token( &code ) , &record )?;
 	tx.update::<OauthApp>( OAUTH_APPS , &asked.app.id , |app| {
@@ -306,11 +313,38 @@ pub fn redeem(
 	if !fits {
 		return Ok( Err( bad_grant() ) );
 	}
-	Ok( Ok( issue( tx , app , record.user_id , record.scopes )? ) )
+	if !key_is_live( tx , &record.minted_by_key )? {
+		return Ok( Err( bad_grant() ) );
+	}
+	Ok( Ok( issue( tx , app , record.user_id , record.scopes , &record.minted_by_key )? ) )
+}
+
+/// Whether the key behind a sign-in still works. No key is no limit.
+fn key_is_live( tx: &Tx , key_id: &str ) -> Result<bool> {
+	if key_id.is_empty() {
+		return Ok( true );
+	}
+	match api_keys::get( tx , key_id )? {
+		Some( key ) => api_keys::is_live( tx , &key ),
+		None => Ok( false ),
+	}
+}
+
+/// Ends the app sign-ins a key's sessions allowed (KEY-22), and the codes not
+/// yet traded. Answers how many apps were signed out.
+pub fn end_made_by_key( tx: &Tx , key_id: &str ) -> Result<usize> {
+	tx.delete_where::<Code>( OAUTH_CODES , |code| code.minted_by_key == key_id )?;
+	Ok( tx.delete_where::<Token>( OAUTH_TOKENS , |token| token.minted_by_key == key_id )? )
 }
 
 /// A token for an account, or with no user for the app itself.
-pub fn issue( tx: &Tx , app: &OauthApp , user_id: u64 , scopes: Vec<String> ) -> Result<( Token , String )> {
+pub fn issue(
+	tx: &Tx,
+	app: &OauthApp,
+	user_id: u64,
+	scopes: Vec<String>,
+	minted_by_key: &str,
+) -> Result<( Token , String )> {
 	let secret = random_token::<32>();
 	let token = Token {
 		id: random_token::<12>(),
@@ -322,6 +356,7 @@ pub fn issue( tx: &Tx , app: &OauthApp , user_id: u64 , scopes: Vec<String> ) ->
 		scopes,
 		created_at: Some( Time::now() ),
 		last_used_at: None,
+		minted_by_key: minted_by_key.to_string(),
 	};
 	tx.put( OAUTH_TOKENS , &token.id , &token )?;
 	let whole = format!( "{}.{secret}" , token.id );
@@ -338,6 +373,9 @@ pub fn authenticate( tx: &Tx , credential: &str ) -> Result<Option<( Token , Opt
 	}
 	if token.user_id == 0 {
 		return Ok( Some( ( token , None ) ) );
+	}
+	if !key_is_live( tx , &token.minted_by_key )? {
+		return Ok( None );
 	}
 	let user = users::get( tx , token.user_id )?.filter( User::is_live );
 	Ok( user.map( |user| ( token , Some( user ) ) ) )
@@ -466,7 +504,7 @@ mod tests {
 						challenge: &challenge,
 						challenge_method: "S256",
 					} )?;
-					grant( tx , &asked , ann.id )
+					grant( tx , &asked , ann.id , "" )
 				} )
 				.unwrap()
 		};
@@ -491,6 +529,57 @@ mod tests {
 		assert!( who( &whole ).is_some() , "only its own app gives a token back" );
 		store.write( |tx| revoke( tx , ann.id , &token.id ) ).unwrap();
 		assert!( who( &whole ).is_none() );
+	}
+
+	#[test]
+	fn an_app_let_in_through_a_key_ends_with_the_key() {
+		use crate::models::credentials::{ self , test_support::by };
+		let ( _folder , store ) = store();
+		let ann = account( &store , "Ann" , Role::Admin );
+		let ( app , _ ) =
+			store.write( |tx| register( tx , "One" , "" , vec![ BACK.into() ] , scopes( "read" ) ) ).unwrap();
+		let key = store
+			.write( |tx| {
+				api_keys::create_own(
+					tx,
+					&by( &ann ),
+					3600,
+					api_keys::NewKey {
+						name: "k".into(),
+						role: Role::Admin,
+						lifetime: api_keys::Lifetime::Default,
+					},
+				)
+			} )
+			.unwrap()
+			.key;
+		let code = || {
+			store
+				.write( |tx| {
+					let asked = check( tx , &AskedIn {
+						response_type: "code",
+						client_id: &app.id,
+						redirect_uri: BACK,
+						scope: "read",
+						challenge: "",
+						challenge_method: "",
+					} )?;
+					grant( tx , &asked , ann.id , &key.id )
+				} )
+				.unwrap()
+		};
+		let redeem = |code: &str| store.write( |tx| redeem( tx , &app , code , BACK , "" ) ).unwrap();
+		let works = |whole: &str| store.read( |tx| authenticate( tx , whole ) ).unwrap().is_some();
+		let ( token , whole ) = redeem( &code() ).unwrap();
+		assert_eq!( token.minted_by_key , key.id );
+		assert!( works( &whole ) );
+		let ( _ , own ) =
+			store.write( |tx| issue( tx , &app , ann.id , scopes( "read" ) , "" ) ).unwrap();
+		let waiting = code();
+		store.write( |tx| credentials::void_made_by( tx , &[ key.id.clone() ] ) ).unwrap();
+		assert!( !works( &whole ) );
+		assert!( redeem( &waiting ).is_err() , "a code from before does not outlive the key" );
+		assert!( works( &own ) , "apps let in without the key stay" );
 	}
 
 	#[test]

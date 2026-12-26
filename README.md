@@ -21,7 +21,9 @@ and each person chooses their name on the first visit. The name is permanent.
 
 Enter the server's address in the app and sign in with the page it opens. Apps
 need https, so they cannot use a plain `http://` address. Signing in there takes a
-password, set on the Account screen, or a pasted login link. Apps update while
+password, set on the Account screen, or a pasted login link. An app let in from a
+browser that an API key signed in (a link ProjectPortal made, for example) is
+signed out when that key is revoked, deleted or runs out. Apps update while
 they are open; there are no push notifications.
 
 ## Sharing from the browser

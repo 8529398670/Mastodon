@@ -45,6 +45,16 @@ that skill. These are the ones this app adds. Rule numbers are those of
   The request log leaves the value out. No other route reads one.
 - **Where:** `lift_stream_token` in `src/http/wire.rs`
 
+## A session a key opened may let an app in
+
+- **Rule:** KEY-17 (a session a key's login link opened makes no credentials).
+- **What we do:** it may allow a phone app at `/oauth/authorize`. The app's token
+  carries the key's id and works only while that key does, and ending the key
+  deletes it, as KEY-22 has it for sessions. Making API keys, and changing the
+  password or two-factor, still need a session of the person's own.
+- **Where:** `grant` in `src/routes/social/oauth.rs`, `end_made_by_key` in
+  `src/models/social/oauth.rs`
+
 ## Posts are not copied between accounts
 
 - **Rule:** AUTH-57 (what an account keeps follows it).
