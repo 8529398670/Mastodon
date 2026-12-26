@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- The source of static/icon.png: rsvg-convert -w 1024 misc/icon.svg -o static/icon.png -->
+  <!-- The earlier walrus icon, no longer used. static/icon.png is now made by misc/make_icon.sh. -->
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a58c"/><stop offset="1" stop-color="#a67c63"/></linearGradient></defs>
   <!-- close-up: the whole icon is the face -->
   <rect width="1024" height="1024" fill="url(#g)"/>
