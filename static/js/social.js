@@ -146,7 +146,7 @@ const Social = {
 		const news = Dom.el( "button" , { class: "btn btn-primary timeline-news" , attrs: { type: "button" } } );
 		news.hidden = true;
 		const parts = [ news , list ];
-		if ( settings.compose ) parts.unshift( Composer.make( { done: ( status ) => this.first( list , status ) } ) );
+		if ( settings.compose ) parts.unshift( Composer.make( { rows: 8 , done: ( status ) => this.first( list , status ) } ) );
 		if ( settings.before ) parts.unshift( settings.before );
 		holder.replaceChildren( ...parts );
 		const load = ( maxId ) => SocialApi.get( path , Object.assign( { max_id: maxId } , params ) );
