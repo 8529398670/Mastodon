@@ -17,4 +17,12 @@ else
 	git commit -m "${1:-$Next}"
 	git tag "v1.0.$Next"
 fi
+
+# Build the image here and send it to the deployment computer before the push,
+# so its autodeploy finds it ready. A failure stops the push.
+if ! docker/ship.sh; then
+	echo "Not pushed. Fix the problem above and run this again." >&2
+	exit 1
+fi
+
 git push --atomic --tags origin master

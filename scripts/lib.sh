@@ -27,9 +27,9 @@ read_skill_origin() {
 # This is the dev profile on purpose, not --release. Cargo.toml compiles the
 # dependencies optimized even in dev (bcrypt and the ciphers are unusably slow
 # otherwise), and they are cached after the first build, so only this crate is
-# compiled on an edit, and incrementally. --release would add thin LTO and no
-# incremental compilation: every edit would recompile and relink the whole
-# program, which is what scripts/build.sh and the Dockerfile are for, not an
+# compiled on an edit, and incrementally. --release would optimize this crate
+# fully and without incremental compilation: every edit would recompile all of
+# it, which is what scripts/build.sh and the Dockerfile are for, not an
 # edit-and-reload loop.
 #
 # The frontend in static/ and config/language.yaml are compiled in, but only as
